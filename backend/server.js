@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
+import buildingRoutes from './routes/buildingRoutes.js';
 
 const app = express();
 const PORT = process.env.PORT || 6001;
@@ -29,6 +30,9 @@ mongoose.connect(MONGODB_URI)
 app.get('/', (req, res) => {
   res.json({ message: 'CraiovaRoam Backend API is running!' });
 });
+
+// Buildings API
+app.use('/api/buildings', buildingRoutes);
 
 // POST /api/location - Receive location from frontend
 app.post('/api/location', (req, res) => {
