@@ -2,6 +2,8 @@ import React, { useEffect, useState, useRef } from "react";
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import navigationIcon from './assets/Navigation-04.svg';
+import CategorySelector from './components/CategorySelector';
+import { resetCategoryPrefs, saveCategoryPrefs } from './utils/categoryPrefs';
 
 // (Leaflet removed) Mapbox GL will be used instead when a token is provided.
 
@@ -37,6 +39,22 @@ function sendLocationInfoToServer(locationData) {
 }
 
 function App() {
+  // Category selection state
+  const [showCategorySelector, setShowCategorySelector] = useState(true);
+  const [selectedCategories, setSelectedCategories] = useState([]);
+
+  // Reset category preferences on each load
+  useEffect(() => {
+    resetCategoryPrefs();
+  }, []);
+
+  const handleCategorySelection = (categories) => {
+    setSelectedCategories(categories);
+    saveCategoryPrefs(categories);
+    setShowCategorySelector(false);
+    console.log('User selected categories:', categories);
+  };
+
   // --- Marker lifecycle logs state ---
   const [markerLogs, setMarkerLogs] = React.useState([]);
   // Helper to add a log
@@ -833,6 +851,11 @@ function App() {
   return (
     
     <div style={{ height: "100vh", width: "100%", position: "relative" }}>
+
+      {/* Category Selector Overlay */}
+      {showCategorySelector && (
+        <CategorySelector onComplete={handleCategorySelection} />
+      )}
 
       
     {/* Map or waiting message */}
