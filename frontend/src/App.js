@@ -28,6 +28,23 @@ function friendlyGeolocationError(err) {
   }
 }
 
+function sendLocationInfoToServer(locationData) {
+  fetch('/api/location-info/sendlocationinfo', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(locationData)
+  })
+  .then(response => response.json())
+  .then(data => {
+    console.log('Location info sent successfully:', data);
+  })
+  .catch((error) => {
+    console.error('Error sending location info:', error);
+  });
+}
+
 function App() {
   const [position, setPosition] = useState(null);
   const [accuracy, setAccuracy] = useState(null);
@@ -79,6 +96,7 @@ function App() {
             addLog(`Got location: ${latitude.toFixed(6)}, ${longitude.toFixed(6)} (±${Math.round(accuracy)}m)`);
             setPosition([latitude, longitude]);
             setAccuracy(accuracy);
+            sendLocationInfoToServer({ latitude, longitude, accuracy });
             setStatus("success");
 
             if (mapRef.current) {
