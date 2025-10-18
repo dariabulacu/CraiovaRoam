@@ -29,7 +29,7 @@ function friendlyGeolocationError(err) {
 }
 
 function sendLocationInfoToServer(locationData) {
-  fetch('/api/location-info/sendlocationinfo', {
+  fetch('/api/location', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
