@@ -20,7 +20,7 @@ function friendlyGeolocationError(err) {
 }
 
 function sendLocationInfoToServer(locationData) {
-  fetch('/api/location-info/sendlocationinfo', {
+  fetch('/api/location', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
@@ -509,96 +509,50 @@ function App() {
   //   };
   // };
 
-  // Update or create the map indicator (marker + accuracy polygon) on Mapbox maps
+  // Update the map indicator (blue dot marker as layer + accuracy polygon) on Mapbox maps
   const updateMapIndicator = (pos, acc, hdg) => {
     if (!MAPBOX_TOKEN) return;
     const wrapper = mapRef.current;
     if (!wrapper || wrapper.type !== 'mapbox') return;
     const mb = wrapper.instance;
 
-    // Validate position data - COMPREHENSIVE CHECKS
-    const log = addMarkerLogRef.current;
-    if (!pos || !Array.isArray(pos) || pos.length < 2) {
-      log && log('Invalid position array: ' + JSON.stringify(pos));
-      return;
-    }
-    if (typeof pos[0] !== 'number' || typeof pos[1] !== 'number') {
-      log && log('Position contains non-numeric values: ' + JSON.stringify(pos));
-      return;
-    }
-    if (isNaN(pos[0]) || isNaN(pos[1])) {
-      log && log('Position contains NaN: ' + JSON.stringify(pos));
-      return;
-    }
-    if (pos[0] === 0 && pos[1] === 0) {
-      log && log('Ignoring [0,0] coordinates');
-      return;
-    }
-    // Additional validation: check reasonable lat/lon ranges
-    if (pos[0] < -90 || pos[0] > 90 || pos[1] < -180 || pos[1] > 180) {
-      log && log('Position out of valid range: ' + JSON.stringify(pos));
-      return;
-    }
-    
-    // Use the EXACT same conversion for both marker and accuracy circle
-    // pos is [lat, lon], Mapbox needs [lon, lat]
-    const lngLat = toLngLat(pos);  // Use the helper function for consistency
+    if (!pos) return;
+    const lngLat = [pos[1], pos[0]];
 
-    // Validate lngLat again after conversion
-    if (!lngLat || lngLat.length < 2 || isNaN(lngLat[0]) || isNaN(lngLat[1])) {
-      console.warn('Invalid lngLat after conversion:', lngLat);
-      return;
+    // Update user location layer (map-based, sticks to coordinates)
+    const userLocationSource = mb.getSource('user-location');
+    if (userLocationSource) {
+      try {
+        userLocationSource.setData({
+          type: 'FeatureCollection',
+          features: [{
+            type: 'Feature',
+            geometry: {
+              type: 'Point',
+              coordinates: lngLat
+            },
+            properties: {
+              bearing: hdg ?? 0
+            }
+          }]
+        });
+      } catch (e) {}
     }
 
-    // Hide the existing marker if present
-    if (mapboxMarkerRef.current && mapboxMarkerRef.current.getElement) {
-      mapboxMarkerRef.current.getElement().style.display = 'none';
-    }
-
-    // Add a new Mapbox marker using the documented API and your blue arrow element
-    if (!mb._customDebugMarker) {
-      // Create the blue arrow element
-      const arrowEl = document.createElement('div');
-      arrowEl.style.width = '48px';
-      arrowEl.style.height = '48px';
-      arrowEl.style.display = 'flex';
-      arrowEl.style.alignItems = 'center';
-      arrowEl.style.justifyContent = 'center';
-      arrowEl.style.filter = 'drop-shadow(0 4px 8px rgba(0,0,0,0.25))';
-      arrowEl.innerHTML = `<img src="${navigationIcon}" alt="navigation" style="width: 100%; height: 100%;" />`;
-
-      mb._customDebugMarker = new mapboxgl.Marker({
-        element: arrowEl,
-        draggable: true,
-        anchor: 'bottom',
-        scale: 1.2
-      })
-      .setLngLat(lngLat)
-      .addTo(mb);
-    } else {
-      mb._customDebugMarker.setLngLat(lngLat);
-    }
-
-    // Update accuracy circle - uses the SAME pos format [lat, lon]
-    // if (acc && acc > 0) {
-    //   const poly = createAccuracyPolygon(pos, acc, 64);  // Same pos input as marker
-    //   if (poly) {
-    //     const src = mb.getSource('accuracy');
-    //     if (src) {
-    //       try {
-    //         src.setData({ type: 'FeatureCollection', features: [poly] });
-    //       } catch (e) {
-    //         console.error('Error updating accuracy polygon:', e);
-    //       }
-    //     }
-    //   }
-    // } else {
+    // Update accuracy polygon
+    // if (acc) {
+    //   // Cap accuracy radius for a smaller, subtler circle
+    //   const cappedAccuracy = Math.min(acc, 12);
+    //   const poly = createAccuracyPolygon(pos, cappedAccuracy, 64);
     //   const src = mb.getSource('accuracy');
     //   if (src) {
     //     try {
-    //       src.setData({ type: 'FeatureCollection', features: [] });
+    //       src.setData({ type: 'FeatureCollection', features: [poly] });
     //     } catch (e) {}
     //   }
+    // } else {
+    //   const src = mb.getSource('accuracy');
+    //   if (src) src.setData({ type: 'FeatureCollection', features: [] });
     // }
   };
 
@@ -630,7 +584,6 @@ function App() {
       dragPan: true,         // Enable drag to pan
     });
 
-    // Explicitly enable touch zoom and pinch zoom for mobile
     mb.touchZoomRotate.enable();
     mb.dragPan.enable();
 
@@ -639,7 +592,6 @@ function App() {
       instance: mb,
       setView: (latLon, zoom, opts) => {
         try {
-          // Center directly on the position (no offset)
           mb.easeTo({ center: toLngLat(latLon), zoom: zoom ?? mb.getZoom(), duration: opts?.animate ? 500 : 0 });
         } catch (e) {
           /* ignore */
@@ -652,31 +604,105 @@ function App() {
     const onLoad = () => {
       mapRef.current = wrapper;
       addLog('Mapbox map initialized');
-      // attach movestart handler to mapbox
       try {
         mb.on('movestart', onMoveStart);
       } catch (e) {}
 
-      // add a source + layer for accuracy polygon (initial empty)
+      // Add accuracy polygon source/layer
       mb.addSource('accuracy', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       mb.addLayer({
         id: 'accuracy-fill',
         type: 'fill',
         source: 'accuracy',
-        paint: { 'fill-color': 'rgba(51, 136, 255, 0.12)', 'fill-outline-color': 'rgba(51,136,255,0.2)' },
+        paint: { 'fill-color': 'rgba(0, 136, 255, 0.08)', 'fill-outline-color': 'rgba(0, 136, 255, 0.22)' },
       });
 
+      // Add custom user position marker as a map image (sticks to coordinates)
+      const size = 80;
+      const userMarkerImage = {
+        width: size,
+        height: size,
+        data: new Uint8Array(size * size * 4),
+        onAdd: function() {
+          const canvas = document.createElement('canvas');
+          canvas.width = this.width;
+          canvas.height = this.height;
+          this.context = canvas.getContext('2d');
+        },
+        render: function() {
+          const ctx = this.context;
+          const center = size / 2;
+          const t = (performance.now() % 2000) / 2000;
+          const s = Math.sin(2 * Math.PI * t);
+          const p = (s + 1) / 2;
+          ctx.clearRect(0, 0, size, size);
+          // Pulsing outer ring
+          const pulseRadius = 20 + 6 * s;
+          const pulseOpacity = 0.25 + 0.25 * p;
+          ctx.beginPath();
+          ctx.arc(center, center, pulseRadius, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(0, 200, 255, ${pulseOpacity})`;
+          ctx.fill();
+          // Main gradient circle
+          const gradient = ctx.createRadialGradient(center, center, 0, center, center, 12);
+          gradient.addColorStop(0, '#00d4ff');
+          gradient.addColorStop(1, '#0066ff');
+          ctx.shadowBlur = 8;
+          ctx.shadowColor = 'rgba(0, 136, 255, 0.6)';
+          ctx.beginPath();
+          ctx.arc(center, center, 12, 0, Math.PI * 2);
+          ctx.fillStyle = gradient;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          // White center dot
+          ctx.beginPath();
+          ctx.arc(center, center, 5, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+          ctx.fill();
+          // Direction arrow (pointing up)
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+          ctx.beginPath();
+          ctx.moveTo(center, center - 16);
+          ctx.lineTo(center + 4, center - 8);
+          ctx.lineTo(center, center - 10);
+          ctx.lineTo(center - 4, center - 8);
+          ctx.closePath();
+          ctx.fill();
+          this.data = ctx.getImageData(0, 0, this.width, this.height).data;
+          mb.triggerRepaint();
+          return true;
+        }
+      };
+      mb.addImage('user-marker', userMarkerImage, { pixelRatio: 2 });
+      mb.addSource('user-location', {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: []
+        }
+      });
+      mb.addLayer({
+        id: 'user-location-layer',
+        type: 'symbol',
+        source: 'user-location',
+        layout: {
+          'icon-image': 'user-marker',
+          'icon-size': 2.0,
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          'icon-rotate': ['get', 'bearing'],
+          'icon-rotation-alignment': 'map'
+        }
+      });
       // If we already have a position when the map loads, update the indicator and center
       try {
         if (position) {
           updateMapIndicator(position, accuracy, heading);
-          mb.easeTo({ center: toLngLat(position), zoom: 18 }); // Higher initial zoom
+          mb.easeTo({ center: toLngLat(position), zoom: 18 });
         }
       } catch (e) {}
     };
-
     mb.on('load', onLoad);
-
     return () => {
       try {
         mb.remove();
