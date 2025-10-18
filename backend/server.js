@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 import cors from 'cors';
 
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 6001;
 
 // Debug: Check if environment variables are loaded
 console.log('MONGODB_URI:', process.env.MONGODB_URI ? 'Found' : 'Not found');
