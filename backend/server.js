@@ -11,7 +11,7 @@ console.log('MONGODB_URI:', process.env.MONGODB_URI ? 'Found' : 'Not found');
 console.log('PORT:', process.env.PORT);
 
 // Temporary hardcoded values for testing
-const MONGODB_URI = 'mongodb+srv://bogdanc2206_db_user:Zr06Wr1BYh86q5jL@firstcluster.wgp2iy9.mongodb.net/craiovaroam?retryWrites=true&w=majority&appName=Firstcluster';
+const MONGODB_URI = process.env.MONGODB_URI;
 
 // Middleware
 app.use(cors());
