@@ -118,7 +118,7 @@ function App() {
             updateMapIndicator(latLon, accuracy, heading);
             if (mapRef.current && mapRef.current.setView) {
               // Use higher initial zoom (18) for first position
-              mapRef.current.setView(latLon, 18, { animate: true });
+              mapRef.current.setView(latLon, 16, { animate: true });
             }
           } catch (e) {}
         },
@@ -489,25 +489,25 @@ function App() {
   };
 
   // helper: create a GeoJSON polygon approximating a circle around center (lat,lon)
-  const createAccuracyPolygon = (center, radiusMeters, points = 48) => {
-    if (!center || !radiusMeters) return null;
-    const coords = [];
-    for (let i = 0; i < points; i++) {
-      const bearing = (i * 360) / points;
-      const p = computeDestination(center, bearing, radiusMeters);
-      coords.push([p[1], p[0]]); // geojson is [lon, lat]
-    }
-    // close ring
-    coords.push(coords[0]);
-    return {
-      type: 'Feature',
-      geometry: {
-        type: 'Polygon',
-        coordinates: [coords],
-      },
-      properties: {},
-    };
-  };
+  // const createAccuracyPolygon = (center, radiusMeters, points = 48) => {
+  //   if (!center || !radiusMeters) return null;
+  //   const coords = [];
+  //   for (let i = 0; i < points; i++) {
+  //     const bearing = (i * 360) / points;
+  //     const p = computeDestination(center, bearing, radiusMeters);
+  //     coords.push([p[1], p[0]]); // geojson is [lon, lat]
+  //   }
+  //   // close ring
+  //   coords.push(coords[0]);
+  //   return {
+  //     type: 'Feature',
+  //     geometry: {
+  //       type: 'Polygon',
+  //       coordinates: [coords],
+  //     },
+  //     properties: {},
+  //   };
+  // };
 
   // Update or create the map indicator (marker + accuracy polygon) on Mapbox maps
   const updateMapIndicator = (pos, acc, hdg) => {
@@ -550,56 +550,56 @@ function App() {
       return;
     }
 
-    // Update or create marker
-    if (!mapboxMarkerRef.current) {
-      const el = createMarkerElement(hdg);
-      try {
-        mapboxMarkerRef.current = new mapboxgl.Marker({ element: el }).setLngLat(lngLat).addTo(mb);
-        const popup = new mapboxgl.Popup({ offset: 12 }).setHTML(`<div>Lat: ${pos[0].toFixed(5)}, Lon: ${pos[1].toFixed(5)}<br/>Accuracy: ${acc ? `${Math.round(acc)} m` : 'N/A'}</div>`);
-        mapboxMarkerRef.current.setPopup(popup);
-        log && log(`Marker created at [${pos[0].toFixed(7)}, ${pos[1].toFixed(7)}]`);
-      } catch (e) {
-        log && log('Error creating marker: ' + e);
-        mapboxMarkerRef.current = null;
-        return;
-      }
+    // Hide the existing marker if present
+    if (mapboxMarkerRef.current && mapboxMarkerRef.current.getElement) {
+      mapboxMarkerRef.current.getElement().style.display = 'none';
+    }
+
+    // Add a new Mapbox marker using the documented API and your blue arrow element
+    if (!mb._customDebugMarker) {
+      // Create the blue arrow element
+      const arrowEl = document.createElement('div');
+      arrowEl.style.width = '48px';
+      arrowEl.style.height = '48px';
+      arrowEl.style.display = 'flex';
+      arrowEl.style.alignItems = 'center';
+      arrowEl.style.justifyContent = 'center';
+      arrowEl.style.filter = 'drop-shadow(0 4px 8px rgba(0,0,0,0.25))';
+      arrowEl.innerHTML = `<img src="${navigationIcon}" alt="navigation" style="width: 100%; height: 100%;" />`;
+
+      mb._customDebugMarker = new mapboxgl.Marker({
+        element: arrowEl,
+        draggable: true,
+        anchor: 'bottom',
+        scale: 1.2
+      })
+      .setLngLat(lngLat)
+      .addTo(mb);
     } else {
-      try {
-        mapboxMarkerRef.current.setLngLat(lngLat);
-        log && log(`Marker updated to [${pos[0].toFixed(7)}, ${pos[1].toFixed(7)}]`);
-      } catch (e) {
-        log && log('Error updating marker position: ' + e);
-        return; // Don't continue if marker update fails
-      }
-      const el = mapboxMarkerRef.current.getElement();
-      if (el) el.style.transform = mapOrientedRef.current ? 'rotate(0deg)' : `rotate(${hdg ?? 0}deg)`;
-      if (mapboxMarkerRef.current.getPopup) {
-        const popup = mapboxMarkerRef.current.getPopup();
-        if (popup) popup.setHTML(`<div>Lat: ${pos[0].toFixed(5)}, Lon: ${pos[1].toFixed(5)}<br/>Accuracy: ${acc ? `${Math.round(acc)} m` : 'N/A'}</div>`);
-      }
+      mb._customDebugMarker.setLngLat(lngLat);
     }
 
     // Update accuracy circle - uses the SAME pos format [lat, lon]
-    if (acc && acc > 0) {
-      const poly = createAccuracyPolygon(pos, acc, 64);  // Same pos input as marker
-      if (poly) {
-        const src = mb.getSource('accuracy');
-        if (src) {
-          try {
-            src.setData({ type: 'FeatureCollection', features: [poly] });
-          } catch (e) {
-            console.error('Error updating accuracy polygon:', e);
-          }
-        }
-      }
-    } else {
-      const src = mb.getSource('accuracy');
-      if (src) {
-        try {
-          src.setData({ type: 'FeatureCollection', features: [] });
-        } catch (e) {}
-      }
-    }
+    // if (acc && acc > 0) {
+    //   const poly = createAccuracyPolygon(pos, acc, 64);  // Same pos input as marker
+    //   if (poly) {
+    //     const src = mb.getSource('accuracy');
+    //     if (src) {
+    //       try {
+    //         src.setData({ type: 'FeatureCollection', features: [poly] });
+    //       } catch (e) {
+    //         console.error('Error updating accuracy polygon:', e);
+    //       }
+    //     }
+    //   }
+    // } else {
+    //   const src = mb.getSource('accuracy');
+    //   if (src) {
+    //     try {
+    //       src.setData({ type: 'FeatureCollection', features: [] });
+    //     } catch (e) {}
+    //   }
+    // }
   };
 
   // Public helper to show the user indicator and optionally recenter the map
@@ -626,7 +626,13 @@ function App() {
       center: position ? toLngLat(position) : [23.316, 44.33],
       zoom: 18, // Higher initial zoom level
       attributionControl: false,
+      touchZoomRotate: true, // Enable pinch zoom and rotation
+      dragPan: true,         // Enable drag to pan
     });
+
+    // Explicitly enable touch zoom and pinch zoom for mobile
+    mb.touchZoomRotate.enable();
+    mb.dragPan.enable();
 
     const wrapper = {
       type: 'mapbox',
@@ -695,18 +701,18 @@ function App() {
       if (position[0] === 0 && position[1] === 0) return; // Ignore [0,0] coordinates
       
       // Update accuracy polygon only
-      if (accuracy) {
-        const poly = createAccuracyPolygon(position, accuracy, 64);
-        const src = mb.getSource('accuracy');
-        if (src) {
-          try {
-            src.setData({ type: 'FeatureCollection', features: [poly] });
-          } catch (e) {}
-        }
-      } else {
-        const src = mb.getSource('accuracy');
-        if (src) src.setData({ type: 'FeatureCollection', features: [] });
-      }
+      // if (accuracy) {
+      //   // const poly = createAccuracyPolygon(position, accuracy, 64);
+      //   const src = mb.getSource('accuracy');
+      //   if (src) {
+      //     try {
+      //       src.setData({ type: 'FeatureCollection', features: [poly] });
+      //     } catch (e) {}
+      //   }
+      // } else {
+      //   const src = mb.getSource('accuracy');
+      //   if (src) src.setData({ type: 'FeatureCollection', features: [] });
+      // }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position, accuracy]);
@@ -801,38 +807,8 @@ function App() {
   return (
     
     <div style={{ height: "100vh", width: "100%", position: "relative" }}>
-      {/* Debug overlay: coordinates and marker logs */}
-      <div style={{
-        position: 'absolute',
-        top: 8,
-        left: 8,
-        background: 'rgba(0,0,0,0.7)',
-        color: '#fff',
-        padding: '8px 14px',
-        borderRadius: 8,
-        fontSize: 15,
-        zIndex: 10000,
-        fontFamily: 'monospace',
-        pointerEvents: 'none',
-        minWidth: 260,
-        maxWidth: 400
-      }}>
-        <div>
-          <b>Lat:</b> {position ? position[0].toFixed(7) : '—'}
-        </div>
-        <div>
-          <b>Lon:</b> {position ? position[1].toFixed(7) : '—'}
-        </div>
-        <div>
-          <b>Accuracy:</b> {accuracy ? Math.round(accuracy) + ' m' : '—'}
-        </div>
-        <div style={{marginTop: 8, fontSize: 13, color: '#aaffcc'}}>
-          <b>Marker lifecycle logs:</b>
-          <div style={{maxHeight: 180, overflowY: 'auto', fontSize: 12, marginTop: 2}}>
-            {markerLogs.length === 0 ? <div>—</div> : markerLogs.map((l, i) => <div key={i}>{l}</div>)}
-          </div>
-        </div>
-      </div>
+
+      
     {/* Map or waiting message */}
       {/* Map or waiting message */}
       {position ? (
