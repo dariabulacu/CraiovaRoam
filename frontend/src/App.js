@@ -1,18 +1,8 @@
 import React, { useEffect, useState, useRef } from "react";
-import { MapContainer, TileLayer, Marker, Popup, Circle } from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import mapboxgl from 'mapbox-gl';
+import 'mapbox-gl/dist/mapbox-gl.css';
 
-// Fix default marker icons
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
-  iconUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
-  shadowUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
-});
+// (Leaflet removed) Mapbox GL will be used instead when a token is provided.
 
 function friendlyGeolocationError(err) {
   // Map code to friendly message
@@ -49,13 +39,17 @@ function App() {
   const [position, setPosition] = useState(null);
   const [accuracy, setAccuracy] = useState(null);
   const [status, setStatus] = useState("idle"); // idle | requesting | success | error
-  const [error, setError] = useState(null);
+  const [, setError] = useState(null);
   const [permissionState, setPermissionState] = useState("unknown");
-  const [logs, setLogs] = useState([]);
+  const [, setLogs] = useState([]);
   const mapRef = useRef();
   const watchIdRef = useRef(null);
   const [following, setFollowing] = useState(true); // follow user movements
   const [heading, setHeading] = useState(null);
+  const mapContainerRef = useRef(null); // for Mapbox map container
+  const mapboxMarkerRef = useRef(null);
+  const headingSamplesRef = useRef([]);
+  const mapOrientedRef = useRef(false); // whether we've rotated the map to follow heading
 
   const addLog = (msg) => {
     const time = new Date().toLocaleTimeString();
@@ -87,55 +81,43 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const updateLocation = (opts = { enableHighAccuracy: true }) => {
-    setStatus("requesting");
-    setError(null);
-    addLog("Requesting location...");
-    if ("geolocation" in navigator) {
-      try {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const { latitude, longitude, accuracy } = pos.coords;
-            addLog(`Got location: ${latitude.toFixed(6)}, ${longitude.toFixed(6)} (±${Math.round(accuracy)}m)`);
-            setPosition([latitude, longitude]);
-            setAccuracy(accuracy);
-            sendLocationInfoToServer({ latitude, longitude, accuracy });
-            setStatus("success");
+  // Intentionally no separate getCurrentPosition helper; watchPosition keeps the map updated.
 
-            if (mapRef.current) {
-              try {
-                mapRef.current.setView([latitude, longitude], 16, {
-                  animate: true,
-                });
-              } catch (e) {
-                addLog(`Map setView failed: ${e?.message || e}`);
-              }
+  // Run a one-time getCurrentPosition on mount to establish an initial position (same algorithm as the original)
+  useEffect(() => {
+    if (!('geolocation' in navigator)) return;
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          console.debug('Initial getCurrentPosition coords', { latitude, longitude, accuracy });
+          addLog(`Initial getCurrentPosition: ${latitude.toFixed(6)}, ${longitude.toFixed(6)} (±${Math.round(accuracy)}m)`);
+          let latLon = [latitude, longitude];
+          latLon = correctPossibleSwap(latLon);
+          setPosition(latLon);
+          setAccuracy(accuracy);
+          sendLocationInfoToServer({ latitude, longitude, accuracy });
+          setStatus('success');
+          // update indicator immediately
+          try {
+            updateMapIndicator(latLon, accuracy, heading);
+            if (mapRef.current && mapRef.current.setView) {
+              // Use higher initial zoom (18) for first position
+              mapRef.current.setView(latLon, 18, { animate: true });
             }
-          },
-          (err) => {
-            const friendly = friendlyGeolocationError(err);
-            const detail = `Error ${err?.code ?? "?"}: ${friendly}`;
-            addLog(detail);
-            setError({ code: err?.code ?? null, message: friendly });
-            setStatus("error");
-            // If permission denied, also update permissionState if Permissions API not available
-            if (err?.code === 1 && permissionState === "unknown") {
-              setPermissionState("denied");
-            }
-          },
-          { enableHighAccuracy: opts.enableHighAccuracy ?? true, timeout: 15000, maximumAge: 5000 }
-        );
-      } catch (ex) {
-        addLog(`Exception calling geolocation: ${ex?.message || ex}`);
-        setError({ code: null, message: ex?.message || "Exception requesting geolocation" });
-        setStatus("error");
-      }
-    } else {
-      addLog("Geolocation API not available in this browser.");
-      setError({ code: null, message: "Geolocation API not available" });
-      setStatus("error");
+          } catch (e) {}
+        },
+        (err) => {
+          const friendly = friendlyGeolocationError(err);
+          addLog(`Initial geolocation error: ${friendly}`);
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
+      );
+    } catch (ex) {
+      addLog(`Exception calling initial getCurrentPosition: ${ex?.message || ex}`);
     }
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     // Start continuous tracking with watchPosition so the map can follow the user
@@ -144,31 +126,41 @@ function App() {
         setStatus("requesting");
         watchIdRef.current = navigator.geolocation.watchPosition(
           (pos) => {
-            const { latitude, longitude, accuracy, heading: hdg } = pos.coords;
-            addLog(`Watch: ${latitude.toFixed(6)}, ${longitude.toFixed(6)} (±${Math.round(accuracy)}m)`);
-            const latLon = [latitude, longitude];
-            setPosition(latLon);
-            setAccuracy(accuracy);
-            if (typeof hdg === "number" && !Number.isNaN(hdg)) {
-              setHeading(hdg);
-            }
-            sendLocationInfoToServer({ latitude, longitude, accuracy });
-            setStatus("success");
-
-            if (mapRef.current && following) {
-              try {
-                // If heading is available, compute a lookahead point so the map faces the heading
-                if (typeof hdg === "number" && !Number.isNaN(hdg)) {
-                  // look 40 meters ahead by default
-                  const lookahead = computeDestination(latLon, hdg, 40);
-                  mapRef.current.setView(lookahead, 16, { animate: true });
-                } else {
-                  mapRef.current.setView(latLon, 16, { animate: true });
-                }
-              } catch (e) {
-                addLog(`Map setView failed: ${e?.message || e}`);
+              const { latitude, longitude, accuracy, heading: hdg } = pos.coords;
+              console.debug('watchPosition coords', { latitude, longitude, accuracy, heading: hdg });
+              addLog(`Watch: ${latitude.toFixed(6)}, ${longitude.toFixed(6)} (±${Math.round(accuracy)}m)`);
+              let latLon = [latitude, longitude];
+              latLon = correctPossibleSwap(latLon);
+              setPosition(latLon);
+              setAccuracy(accuracy);
+              if (typeof hdg === "number" && !Number.isNaN(hdg)) {
+                setHeading(hdg);
+                try { handleHeading(hdg); } catch (e) {}
               }
-            }
+              sendLocationInfoToServer({ latitude, longitude, accuracy });
+              setStatus("success");
+
+              // Update the map indicator immediately with the new coords
+              try {
+                updateMapIndicator(latLon, accuracy, hdg);
+              } catch (e) {}
+
+              if (mapRef.current && following) {
+                try {
+                  // If heading is available, compute a lookahead point so the map faces the heading
+                  if (typeof hdg === "number" && !Number.isNaN(hdg)) {
+                    // look 40 meters ahead by default
+                    const lookahead = computeDestination(latLon, hdg, 40);
+                    // Preserve current zoom level when following
+                    mapRef.current.setView(lookahead, null, { animate: true });
+                  } else {
+                    // Preserve current zoom level when following
+                    mapRef.current.setView(latLon, null, { animate: true });
+                  }
+                } catch (e) {
+                  addLog(`Map setView failed: ${e?.message || e}`);
+                }
+              }
           },
           (err) => {
             const friendly = friendlyGeolocationError(err);
@@ -215,10 +207,10 @@ function App() {
     setFollowing((prev) => {
       const next = !prev;
       addLog(next ? "Following enabled" : "Following disabled");
-      // if enabling follow immediately recenter
+      // if enabling follow immediately recenter (preserve zoom)
       if (next && position && mapRef.current) {
         try {
-          mapRef.current.setView(position, 16, { animate: true });
+          mapRef.current.setView(position, null, { animate: true });
         } catch (e) {
           addLog(`Map setView failed: ${e?.message || e}`);
         }
@@ -230,7 +222,8 @@ function App() {
   const recenter = () => {
     if (position && mapRef.current) {
       try {
-        mapRef.current.setView(position, 16, { animate: true });
+        // Recenter preserves zoom level
+        mapRef.current.setView(position, null, { animate: true });
         setFollowing(true);
         addLog("Recenter pressed, following enabled");
       } catch (e) {
@@ -242,21 +235,26 @@ function App() {
   };
 
   // If the user interacts with the map (drags, zooms), stop following
+  // Attach movestart in the specific map init paths (leaflet whenCreated, mapbox onLoad).
+  const onMoveStart = () => {
+    setFollowing((prev) => {
+      if (prev) addLog("User moved map → following disabled");
+      return false;
+    });
+  };
+
+  // cleanup on unmount: remove movestart handler if present (remove all handlers for event)
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const onMoveStart = () => {
-      // only stop following if it was previously enabled
-      setFollowing((prev) => {
-        if (prev) addLog("User moved map → following disabled");
-        return false;
-      });
-    };
-    map.on("movestart", onMoveStart);
     return () => {
-      map.off("movestart", onMoveStart);
+      const map = mapRef.current;
+      if (map && map.off) {
+        try {
+          // call off with only event name to remove all handlers for that event
+          map.off('movestart');
+        } catch (e) {}
+      }
     };
-  }, [mapRef.current]);
+  }, []);
 
   // Optional polling: call getCurrentPosition every 30s when polling is enabled
   // compute destination point (lat/lon) given start, bearing (deg) and distance (meters)
@@ -277,145 +275,530 @@ function App() {
     return [lat2, lon2];
   };
 
-  // build a small, rounded user icon that can rotate with heading
-  const userIcon = position
-    ? L.divIcon({
-        html: `<div style="width:36px;height:36px;border-radius:18px;background:#ff5a5f;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,0.18);transform:rotate(${heading ?? 0}deg);">
-                  <svg width=14 height=14 viewBox=\"0 0 24 24\" fill=\"white\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M12 2L15 12L12 10L9 12L12 2Z\"/></svg>
-               </div>`,
-        className: "",
-        iconSize: [36, 36],
-        iconAnchor: [18, 18],
-      })
-    : null;
+  // Haversine distance (meters) between two [lat, lon]
+  const haversineDistance = (a, b) => {
+    if (!a || !b) return Infinity;
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const R = 6371000;
+    const [lat1, lon1] = a;
+    const [lat2, lon2] = b;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const rLat1 = toRad(lat1);
+    const rLat2 = toRad(lat2);
+    const sinDLat = Math.sin(dLat / 2);
+    const sinDLon = Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(sinDLat * sinDLat + Math.cos(rLat1) * Math.cos(rLat2) * sinDLon * sinDLon), Math.sqrt(1 - (sinDLat * sinDLat + Math.cos(rLat1) * Math.cos(rLat2) * sinDLon * sinDLon)));
+    return R * c;
+  };
+
+  // Detect if lat/lon are swapped by comparing distances
+  const correctPossibleSwap = (newLatLon) => {
+    // If we have no previous position, can't detect
+    if (!position) return newLatLon;
+    const prev = position; // [lat, lon]
+    const direct = haversineDistance(prev, newLatLon);
+    const swapped = haversineDistance(prev, [newLatLon[1], newLatLon[0]]);
+    // If direct distance is huge (>200km) but swapped is small (<50km), assume swap
+    if (direct > 200000 && swapped < 50000) {
+      addLog(`Detected swapped coords; correcting order`);
+      return [newLatLon[1], newLatLon[0]];
+    }
+    return newLatLon;
+  };
+
+  // Leaflet user icon removed; Mapbox marker DOM element is used for Mapbox maps.
+
+  // Create a DOM element for a Mapbox marker with the same appearance
+  const createMarkerElement = (headingDeg) => {
+    const el = document.createElement('div');
+    // Blue arrow marker (points up when rotation is 0)
+    el.style.width = '36px';
+    el.style.height = '36px';
+    el.style.display = 'flex';
+    el.style.alignItems = 'center';
+    el.style.justifyContent = 'center';
+    el.style.boxShadow = '0 6px 18px rgba(0,0,0,0.18)';
+    el.style.transform = mapOrientedRef.current ? 'rotate(0deg)' : `rotate(${headingDeg ?? 0}deg)`;
+    el.innerHTML = `
+      <svg width="22" height="22" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <g transform="translate(0,0)">
+          <path d="M12 2 L19 20 L12 16 L5 20 Z" fill="#007aff" stroke="#005bb5" stroke-width="0.5" />
+        </g>
+      </svg>
+    `;
+    return el;
+  };
+
+  // Handle heading samples and decide when to rotate the map to match heading
+  const handleHeading = (hdg) => {
+    if (typeof hdg !== 'number' || Number.isNaN(hdg)) return;
+    const now = Date.now();
+    const samples = headingSamplesRef.current;
+    // push and keep last 1200ms of samples
+    samples.push({ t: now, hdg });
+    while (samples.length && now - samples[0].t > 1200) samples.shift();
+
+    // need at least 4 samples to consider
+    if (samples.length < 4) return;
+
+    // compute mean resultant length R for circular data
+    let sumX = 0, sumY = 0;
+    for (const s of samples) {
+      const rad = (s.hdg * Math.PI) / 180;
+      sumX += Math.cos(rad);
+      sumY += Math.sin(rad);
+    }
+    const avgX = sumX / samples.length;
+    const avgY = sumY / samples.length;
+    const R = Math.sqrt(avgX * avgX + avgY * avgY);
+
+    // If headings are consistent (R close to 1) and we are following, orient the map
+    if (R > 0.92 && following && mapRef.current && mapRef.current.type === 'mapbox') {
+      try {
+        const meanRad = Math.atan2(avgY, avgX);
+        const meanDeg = (meanRad * 180) / Math.PI;
+        // Mapbox rotateTo expects bearing in degrees (clockwise from north)
+        const mb = mapRef.current.instance;
+        if (mb && mb.rotateTo) {
+          // Only rotate if change is significant (>6°) to prevent jitter
+          const currentBearing = mb.getBearing ? mb.getBearing() : 0;
+          const diff = Math.abs(((meanDeg - currentBearing + 540) % 360) - 180);
+          if (diff > 6) {
+            mb.rotateTo(meanDeg, { duration: 300 });
+          }
+        } else if (mb && mb.easeTo) {
+          mb.easeTo({ bearing: meanDeg, duration: 300 });
+        }
+        mapOrientedRef.current = true;
+        // when map oriented, ensure marker shows upright arrow
+        if (mapboxMarkerRef.current && mapboxMarkerRef.current.getElement) {
+          const el = mapboxMarkerRef.current.getElement();
+          if (el) el.style.transform = 'rotate(0deg)';
+        }
+      } catch (e) {
+        // ignore
+      }
+    } else {
+      // not consistent or not following -> do not auto-orient
+      mapOrientedRef.current = false;
+      if (mapboxMarkerRef.current && mapboxMarkerRef.current.getElement) {
+        const el = mapboxMarkerRef.current.getElement();
+        if (el) el.style.transform = `rotate(${hdg ?? 0}deg)`;
+      }
+    }
+  };
+
+  const MAPBOX_TOKEN = process.env.REACT_APP_MAPBOX_TOKEN || window?.__env?.REACT_APP_MAPBOX_TOKEN || null;
+
+  // Coordinate helpers to avoid accidental lat/lon swap
+  const toLngLat = (latLon) => {
+    // input: [lat, lon] => output: [lon, lat]
+    if (!latLon || latLon.length < 2) return latLon;
+    return [latLon[1], latLon[0]];
+  };
+
+  // helper: create a GeoJSON polygon approximating a circle around center (lat,lon)
+  const createAccuracyPolygon = (center, radiusMeters, points = 48) => {
+    if (!center || !radiusMeters) return null;
+    const coords = [];
+    for (let i = 0; i < points; i++) {
+      const bearing = (i * 360) / points;
+      const p = computeDestination(center, bearing, radiusMeters);
+      coords.push([p[1], p[0]]); // geojson is [lon, lat]
+    }
+    // close ring
+    coords.push(coords[0]);
+    return {
+      type: 'Feature',
+      geometry: {
+        type: 'Polygon',
+        coordinates: [coords],
+      },
+      properties: {},
+    };
+  };
+
+  // Update or create the map indicator (marker + accuracy polygon) on Mapbox maps
+  const updateMapIndicator = (pos, acc, hdg) => {
+    if (!MAPBOX_TOKEN) return;
+    const wrapper = mapRef.current;
+    if (!wrapper || wrapper.type !== 'mapbox') return;
+    const mb = wrapper.instance;
+
+    if (!pos) return;
+    const lngLat = [pos[1], pos[0]];
+
+    if (!mapboxMarkerRef.current) {
+      const el = createMarkerElement(hdg);
+      mapboxMarkerRef.current = new mapboxgl.Marker({ element: el }).setLngLat(lngLat).addTo(mb);
+      const popup = new mapboxgl.Popup({ offset: 12 }).setHTML(`<div>Lat: ${pos[0].toFixed(5)}, Lon: ${pos[1].toFixed(5)}<br/>Accuracy: ${acc ? `${Math.round(acc)} m` : 'N/A'}</div>`);
+      mapboxMarkerRef.current.setPopup(popup);
+    } else {
+      mapboxMarkerRef.current.setLngLat(lngLat);
+      const el = mapboxMarkerRef.current.getElement();
+      if (el) el.style.transform = mapOrientedRef.current ? 'rotate(0deg)' : `rotate(${hdg ?? 0}deg)`;
+      if (mapboxMarkerRef.current.getPopup) {
+        const popup = mapboxMarkerRef.current.getPopup();
+        if (popup) popup.setHTML(`<div>Lat: ${pos[0].toFixed(5)}, Lon: ${pos[1].toFixed(5)}<br/>Accuracy: ${acc ? `${Math.round(acc)} m` : 'N/A'}</div>`);
+      }
+    }
+    try { handleHeading(hdg); } catch (e) {}
+
+    if (acc) {
+      const poly = createAccuracyPolygon(pos, acc, 64);
+      const src = mb.getSource('accuracy');
+      if (src) {
+        try {
+          src.setData({ type: 'FeatureCollection', features: [poly] });
+        } catch (e) {}
+      }
+    } else {
+      const src = mb.getSource('accuracy');
+      if (src) src.setData({ type: 'FeatureCollection', features: [] });
+    }
+  };
+
+  // Public helper to show the user indicator and optionally recenter the map
+  const showUserIndicator = (opts = { recenter: true }) => {
+    if (!position) return;
+    updateMapIndicator(position, accuracy, heading);
+    if (opts.recenter && mapRef.current) {
+      try {
+        // Preserve zoom when showing user indicator
+        mapRef.current.setView(position, null, { animate: true });
+      } catch (e) {}
+    }
+  };
+
+  // Initialize Mapbox map when token and container are available
+  useEffect(() => {
+    if (!MAPBOX_TOKEN) return undefined;
+    if (!mapContainerRef.current) return undefined;
+
+    mapboxgl.accessToken = MAPBOX_TOKEN;
+    const mb = new mapboxgl.Map({
+      container: mapContainerRef.current,
+      style: 'mapbox://styles/mapbox/streets-v11',
+      center: position ? toLngLat(position) : [23.316, 44.33],
+      zoom: 18, // Higher initial zoom level
+      attributionControl: false,
+    });
+
+    const wrapper = {
+      type: 'mapbox',
+      instance: mb,
+      setView: (latLon, zoom, opts) => {
+        try {
+          mb.easeTo({ center: toLngLat(latLon), zoom: zoom ?? mb.getZoom(), duration: opts?.animate ? 500 : 0 });
+        } catch (e) {
+          /* ignore */
+        }
+      },
+      on: (ev, fn) => mb.on(ev, fn),
+      off: (ev, fn) => mb.off(ev, fn),
+    };
+
+    const onLoad = () => {
+      mapRef.current = wrapper;
+      addLog('Mapbox map initialized');
+      // attach movestart handler to mapbox
+      try {
+        mb.on('movestart', onMoveStart);
+      } catch (e) {}
+
+      // add a source + layer for accuracy polygon (initial empty)
+      mb.addSource('accuracy', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      mb.addLayer({
+        id: 'accuracy-fill',
+        type: 'fill',
+        source: 'accuracy',
+        paint: { 'fill-color': 'rgba(51, 136, 255, 0.12)', 'fill-outline-color': 'rgba(51,136,255,0.2)' },
+      });
+
+      // If we already have a position when the map loads, update the indicator and center
+      try {
+        if (position) {
+          updateMapIndicator(position, accuracy, heading);
+          mb.easeTo({ center: toLngLat(position), zoom: 18 }); // Higher initial zoom
+        }
+      } catch (e) {}
+    };
+
+    mb.on('load', onLoad);
+
+    return () => {
+      try {
+        mb.remove();
+      } catch (e) {}
+      if (mapRef.current && mapRef.current.type === 'mapbox') mapRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [MAPBOX_TOKEN, mapContainerRef.current]);
+
+  // Update mapbox marker and accuracy polygon when position/accuracy/heading change
+  useEffect(() => {
+    if (!MAPBOX_TOKEN) return;
+    const wrapper = mapRef.current;
+    if (!wrapper || wrapper.type !== 'mapbox') return;
+    const mb = wrapper.instance;
+
+    // create/update marker
+    if (position) {
+      const lngLat = [position[1], position[0]];
+      if (!mapboxMarkerRef.current) {
+        const el = createMarkerElement(heading);
+        mapboxMarkerRef.current = new mapboxgl.Marker({ element: el }).setLngLat(lngLat).addTo(mb);
+        const popup = new mapboxgl.Popup({ offset: 12 }).setHTML(`<div>Lat: ${position[0].toFixed(5)}, Lon: ${position[1].toFixed(5)}<br/>Accuracy: ${accuracy ? `${Math.round(accuracy)} m` : 'N/A'}</div>`);
+        mapboxMarkerRef.current.setPopup(popup);
+      } else {
+        mapboxMarkerRef.current.setLngLat(lngLat);
+        // update rotation
+        const el = mapboxMarkerRef.current.getElement();
+        if (el) el.style.transform = `rotate(${heading ?? 0}deg)`;
+        // update popup content
+        if (mapboxMarkerRef.current.getPopup) {
+          const popup = mapboxMarkerRef.current.getPopup();
+          if (popup) popup.setHTML(`<div>Lat: ${position[0].toFixed(5)}, Lon: ${position[1].toFixed(5)}<br/>Accuracy: ${accuracy ? `${Math.round(accuracy)} m` : 'N/A'}</div>`);
+        }
+      }
+
+      // update accuracy polygon
+      if (accuracy) {
+        const poly = createAccuracyPolygon(position, accuracy, 64);
+        const src = mb.getSource('accuracy');
+        if (src) {
+          try {
+            src.setData({ type: 'FeatureCollection', features: [poly] });
+          } catch (e) {}
+        }
+      } else {
+        const src = mb.getSource('accuracy');
+        if (src) src.setData({ type: 'FeatureCollection', features: [] });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [position, accuracy, heading]);
+  // Bottom sheet state and drag handlers
+  const COLLAPSED_HEIGHT_PX = 84; // when sheet is collapsed
+  const EXPANDED_VH = 70; // percent of viewport the sheet should cover when open
+  const [sheetHeight, setSheetHeight] = useState(COLLAPSED_HEIGHT_PX);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const sheetRef = useRef(null);
+  const dragStartYRef = useRef(0);
+  const startHeightRef = useRef(COLLAPSED_HEIGHT_PX);
+
+  // compute expanded px on demand (handles resizes)
+  const getExpandedPx = () => Math.round((window?.innerHeight || 800) * (EXPANDED_VH / 100));
+
+  useEffect(() => {
+    const onResize = () => {
+      if (sheetOpen) setSheetHeight(getExpandedPx());
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [sheetOpen]);
+
+  const openSheet = React.useCallback((animate = true) => {
+    setSheetOpen(true);
+    setSheetHeight(getExpandedPx());
+    if (!animate) {
+      setTimeout(() => {}, 0);
+    }
+  }, []);
+
+  const closeSheet = React.useCallback(() => {
+    setSheetOpen(false);
+    setSheetHeight(COLLAPSED_HEIGHT_PX);
+  }, []);
+
+  const toggleSheet = React.useCallback(() => (sheetOpen ? closeSheet() : openSheet()), [sheetOpen, closeSheet, openSheet]);
+
+  const onDragStart = React.useCallback((clientY) => {
+    setIsDragging(true);
+    dragStartYRef.current = clientY;
+    startHeightRef.current = sheetHeight;
+  }, [sheetHeight]);
+
+  const onDragMove = React.useCallback((clientY) => {
+    // note: allow move even if isDragging is not set yet to improve responsiveness
+    if (!dragStartYRef.current) return;
+    const delta = dragStartYRef.current - clientY; // drag up => positive
+    const expandedPx = getExpandedPx();
+    let next = Math.round(startHeightRef.current + delta);
+    if (next < COLLAPSED_HEIGHT_PX) next = COLLAPSED_HEIGHT_PX;
+    if (next > expandedPx) next = expandedPx;
+    setSheetHeight(next);
+  }, []);
+
+  const onDragEnd = React.useCallback((clientY) => {
+    // if we weren't dragging there's nothing to end
+    if (!dragStartYRef.current) return;
+    setIsDragging(false);
+    const delta = dragStartYRef.current - clientY;
+    const expandedPx = getExpandedPx();
+    const midpoint = (expandedPx + COLLAPSED_HEIGHT_PX) / 2;
+    const finalHeight = Math.round(startHeightRef.current + delta);
+    // reset drag start
+    dragStartYRef.current = 0;
+    if (finalHeight > midpoint) {
+      openSheet();
+    } else {
+      closeSheet();
+    }
+  }, [openSheet, closeSheet]);
+
+  // mouse handlers for desktop drag support
+  useEffect(() => {
+    const onMouseMove = (ev) => {
+      if (!isDragging) return;
+      onDragMove(ev.clientY);
+    };
+    const onMouseUp = (ev) => {
+      if (!isDragging) return;
+      onDragEnd(ev.clientY);
+    };
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [isDragging, onDragMove, onDragEnd]);
 
   return (
     <div style={{ height: "100vh", width: "100%", position: "relative" }}>
       {/* Map or waiting message */}
       {position ? (
-        <MapContainer
-          center={position}
-          zoom={16}
-          style={{ height: "100%", width: "100%" }}
-          whenCreated={(mapInstance) => {
-            mapRef.current = mapInstance;
-            addLog("Map initialized");
-          }}
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/">OSM</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-
-          <Marker position={position} icon={userIcon}>
-            <Popup>
-              Lat: {position[0].toFixed(5)}, Lon: {position[1].toFixed(5)} <br />
-              Accuracy: {accuracy ? `${Math.round(accuracy)} m` : "N/A"}
-            </Popup>
-          </Marker>
-
-          {accuracy && (
-            <Circle
-              center={position}
-              radius={accuracy}
-              pathOptions={{ color: "blue", fillOpacity: 0.1 }}
-            />
-          )}
-        </MapContainer>
+        MAPBOX_TOKEN ? (
+          // Mapbox GL container
+          <div ref={mapContainerRef} style={{ height: '100%', width: '100%' }} />
+        ) : (
+          <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100%'}}>
+            <div style={{textAlign:'center'}}>
+              <h3>Map removed</h3>
+              <p style={{maxWidth:360}}>This build has the OpenMap/Leaflet implementation removed. To enable a map, set <code>REACT_APP_MAPBOX_TOKEN</code> and restart the app to use Mapbox GL JS.</p>
+            </div>
+          </div>
+        )
       ) : (
         <h2 style={{ textAlign: "center", marginTop: 32 }}>📡 Getting location...</h2>
       )}
 
-      {/* Compact mobile HUD */}
+      {/* Bottom sheet (Waze-like) */}
       <div
+        ref={sheetRef}
+        aria-expanded={sheetOpen}
+        onTouchStart={(e) => onDragStart(e.touches[0].clientY)}
+        onTouchMove={(e) => { e.preventDefault(); onDragMove(e.touches[0].clientY); }}
+        onTouchEnd={(e) => onDragEnd(e.changedTouches[0].clientY)}
+        onMouseDown={(e) => onDragStart(e.clientY)}
         style={{
-          position: "absolute",
-          left: 12,
-          top: 12,
-          minWidth: 120,
-          background: "rgba(255,255,255,0.95)",
-          border: "1px solid rgba(0,0,0,0.06)",
-          borderRadius: 10,
-          padding: "8px 10px",
-          boxShadow: "0 6px 18px rgba(0,0,0,0.12)",
-          fontFamily: "system-ui,Segoe UI,Roboto,Helvetica,Arial",
-          fontSize: 13,
+          position: 'fixed',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          bottom: 0,
+          width: '100%',
+          maxWidth: 760,
+          height: sheetHeight,
+          background: 'linear-gradient(180deg, rgba(255,255,255,0.98), rgba(250,250,250,0.98))',
+          border: '1px solid rgba(0,0,0,0.06)',
+          // make the top corners more rounded when open or collapsed
+          borderRadius: sheetOpen ? '50px 50px 0 0' : '40px 40px 0 0',
+          padding: 12,
+          boxShadow: '0 16px 40px rgba(0,0,0,0.18)',
+          fontFamily: 'system-ui,Segoe UI,Roboto,Helvetica,Arial',
+          fontSize: 14,
           zIndex: 9999,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          transition: isDragging ? 'none' : 'height 260ms ease, border-radius 260ms ease, bottom 260ms ease',
+          overflow: 'hidden',
+          touchAction: 'none',
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <div style={{ width: 10, height: 10, borderRadius: 5, background: status === "success" ? "#33c37d" : status === "requesting" ? "#f5a623" : "#ccc" }} />
-            <div style={{ fontWeight: 600 }}>{status}</div>
-          </div>
+        {/* Drag handle */}
+        <div style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', width: 44, height: 6, borderRadius: 6, background: 'rgba(0,0,0,0.12)', cursor: 'grab' }} onClick={toggleSheet} />
 
-          {/* Compass */}
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <div style={{ width: 40, height: 40, borderRadius: 8, background: "white", display: "flex", alignItems: "center", justifyContent: "center", border: '1px solid rgba(0,0,0,0.08)', boxShadow: '0 2px 6px rgba(0,0,0,0.06)' }} aria-hidden>
-              <div style={{ transform: `rotate(${heading ?? 0}deg)`, transition: "transform 220ms linear" }}>
-                <svg width="28" height="28" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <circle cx="12" cy="12" r="10" fill="#fff" stroke="#ddd" />
-                  {/* Needle: top half red, bottom half gray */}
-                  <path d="M12 4 L14 12 L12 10 L10 12 Z" fill="#ff5a5f" />
-                  <path d="M12 20 L14 12 L12 14 L10 12 Z" fill="#bbb" />
-                  {/* Small N label */}
-                  <text x="12" y="6.5" textAnchor="middle" fontSize="6" fill="#333" fontFamily="sans-serif">N</text>
-                </svg>
-              </div>
+        {/* Left: status and permissions */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 140 }}>
+          <div style={{ width: 12, height: 12, borderRadius: 6, background: status === 'success' ? '#33c37d' : status === 'requesting' ? '#f5a623' : '#ccc' }} />
+          <div style={{ fontWeight: 700 }}>{status}</div>
+          <div style={{ color: '#666', fontSize: 12 }}>/</div>
+          <div style={{ color: '#444', fontSize: 13 }}>Perm: {renderPermission()}</div>
+        </div>
+
+        {/* Center: compass/heading and accuracy */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, justifyContent: 'center' }}>
+          <div style={{ width: 44, height: 44, borderRadius: 10, background: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(0,0,0,0.06)', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }} aria-hidden>
+            <div style={{ transform: `rotate(${heading ?? 0}deg)`, transition: 'transform 220ms linear' }}>
+              <svg width='34' height='34' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'>
+                <circle cx='12' cy='12' r='10' fill='#fff' stroke='#e6e6e6' />
+                <path d='M12 4 L14 12 L12 10 L10 12 Z' fill='#007aff' />
+                <path d='M12 20 L14 12 L12 14 L10 12 Z' fill='#cfd8e6' />
+              </svg>
             </div>
-            <div style={{ fontSize: 12, color: heading == null ? '#888' : '#111', minWidth: 36, textAlign: 'right' }}>{heading == null ? '—' : `${Math.round(heading)}°`}</div>
+          </div>
+          <div style={{ textAlign: 'left' }}>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>{heading == null ? '—' : `${Math.round(heading)}°`}</div>
+            <div style={{ fontSize: 12, color: '#666' }}>Acc: {accuracy ? `${Math.round(accuracy)} m` : 'n/a'}</div>
           </div>
         </div>
-        <div style={{ marginTop: 6, color: "#444" }}>
-          <div style={{ fontSize: 12 }}>Perm: {renderPermission()}</div>
-          <div style={{ fontSize: 12 }}>Acc: {accuracy ? `${Math.round(accuracy)} m` : "n/a"}</div>
-        </div>
-        <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
+
+        {/* Right: controls (compact) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: sheetOpen ? 'wrap' : 'nowrap', justifyContent: 'flex-end' }}>
+          {/* compact Follow */}
           <button
             onClick={toggleFollowing}
             style={{
-              flex: 1,
-              padding: "8px 10px",
-              borderRadius: 8,
-              background: following ? "#007aff" : "#eee",
-              color: following ? "white" : "#222",
-              border: "none",
-              fontWeight: 600,
+              padding: sheetOpen ? '12px 16px' : '10px 14px',
+              borderRadius: 10,
+              background: following ? '#007aff' : '#fff',
+              color: following ? '#fff' : '#222',
+              border: following ? 'none' : '1px solid #e6e6e6',
+              fontWeight: 700,
+              width: sheetOpen ? 140 : 'auto',
+              boxShadow: sheetOpen ? '0 6px 18px rgba(0,0,0,0.06)' : 'none'
             }}
-          >
-            {following ? "Following" : "Follow"}
-          </button>
+          >{following ? 'Following' : 'Follow'}</button>
+
           <button
-            onClick={recenter}
-            style={{
-              padding: "8px 10px",
-              borderRadius: 8,
-              background: "white",
-              border: "1px solid #ddd",
-              fontWeight: 600,
-            }}
-          >
-            Recenter
-          </button>
-        </div>
-        {/* spacer for additional controls if needed */}
-        <div style={{ marginTop: 8, display: "flex", justifyContent: "center" }}>
+            onClick={() => { showUserIndicator({ recenter: true }); recenter(); }}
+            style={{ padding: sheetOpen ? '12px 16px' : '10px 14px', borderRadius: 10, background: '#fff', border: '1px solid #e6e6e6', fontWeight: 700, width: sheetOpen ? 120 : 'auto', boxShadow: sheetOpen ? '0 6px 18px rgba(0,0,0,0.06)' : 'none' }}
+          >Recenter</button>
+
           <button
-            onClick={() => {
-              setLogs([]);
-              addLog("Cleared logs");
-            }}
-            style={{
-              padding: "6px 8px",
-              borderRadius: 8,
-              background: "#fff",
-              border: "1px solid #eee",
-              fontSize: 12,
-            }}
-          >
-            Clear logs
-          </button>
+            onClick={() => showUserIndicator({ recenter: true })}
+            style={{ padding: sheetOpen ? '12px 12px' : '10px 12px', borderRadius: 10, background: '#fff', border: '1px solid #e6e6e6', width: sheetOpen ? 100 : 'auto', boxShadow: sheetOpen ? '0 6px 18px rgba(0,0,0,0.06)' : 'none' }}
+          >Locate</button>
         </div>
+
+        {/* Expanded sheet content when open: larger, well-spaced buttons */}
+        {sheetOpen && (
+          <div style={{ position: 'absolute', left: 12, right: 12, top: 72, bottom: 12, overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <button
+              onClick={toggleFollowing}
+              style={{ padding: '14px 16px', borderRadius: 12, background: following ? '#007aff' : '#fff', color: following ? '#fff' : '#222', border: following ? 'none' : '1px solid #e6e6e6', fontWeight: 800, width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.08)' }}
+            >{following ? 'Following' : 'Enable Follow'}</button>
+
+            <button
+              onClick={() => { showUserIndicator({ recenter: true }); recenter(); }}
+              style={{ padding: '14px 16px', borderRadius: 12, background: '#fff', color: '#222', border: '1px solid #e6e6e6', fontWeight: 800, width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.06)' }}
+            >Recenter on me</button>
+
+            <button
+              onClick={() => showUserIndicator({ recenter: true })}
+              style={{ padding: '14px 16px', borderRadius: 12, background: '#fff', color: '#222', border: '1px solid #e6e6e6', fontWeight: 800, width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.06)' }}
+            >Locate</button>
+
+            <button
+              onClick={() => { addLog('Opened extra menu item'); }}
+              style={{ padding: '14px 16px', borderRadius: 12, background: '#fff', color: '#222', border: '1px solid #e6e6e6', fontWeight: 800, width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.06)' }}
+            >More</button>
+          </div>
+        )}
       </div>
     </div>
   );
