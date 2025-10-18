@@ -1,0 +1,50 @@
+.location-details-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 1.2rem 1rem 1rem 1rem;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 1rem;
+  position: relative;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+@media (min-width: 600px) {
+  .location-details-card {
+    padding: 2rem 2.2rem 1.5rem 2.2rem;
+    margin: 0 auto; /* Center horizontally only */
+    font-size: 1.05rem;
+  }
+}
+
+.location-details-card h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin-bottom: 0.2rem;
+  color: #2d3a4a;
+}
+
+@media (min-width: 600px) {
+  .location-details-card h2 {
+    font-size: 1.5rem;
+  }
+}
+
+.location-details-card a {
+  color: #3b7ddd;
+  text-decoration: underline;
+  word-break: break-all;
+}
+
+.location-details-card ul {
+  margin: 0.2rem 0 0 0;
+  padding-left: 1.2rem;
+}
+
+.location-details-card li {
+  font-size: 0.95rem;
+  margin-bottom: 0.2rem;
+}

@@ -1,3 +1,5 @@
+import LocationCard from './components/LocationCard';
+import LocationDetailsCard from './components/LocationDetailsCard';
 import React, { useEffect, useState, useRef } from "react";
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
@@ -830,6 +832,17 @@ function App() {
     };
   }, [isDragging, onDragMove, onDragEnd]);
 
+  useEffect(() => {
+        if (sheetOpen) {
+          document.body.style.overflow = 'hidden';
+        } else {
+          document.body.style.overflow = '';
+        }
+        return () => {
+          document.body.style.overflow = '';
+        };
+      }, [sheetOpen]);
+
   return (
     
     <div style={{ height: "100vh", width: "100%", position: "relative" }}>
@@ -862,41 +875,94 @@ function App() {
         onTouchEnd={(e) => onDragEnd(e.changedTouches[0].clientY)}
         onMouseDown={(e) => onDragStart(e.clientY)}
         style={{
-          position: 'fixed',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          bottom: 0,
-          width: '100%',
-          maxWidth: 760,
-          height: sheetHeight,
-          background: 'linear-gradient(180deg, rgba(255,255,255,0.98), rgba(250,250,250,0.98))',
-          border: '1px solid rgba(0,0,0,0.06)',
-          // make the top corners more rounded when open or collapsed
-          borderRadius: sheetOpen ? '50px 50px 0 0' : '40px 40px 0 0',
-          padding: 12,
-          boxShadow: '0 16px 40px rgba(0,0,0,0.18)',
-          fontFamily: 'system-ui,Segoe UI,Roboto,Helvetica,Arial',
-          fontSize: 14,
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          transition: isDragging ? 'none' : 'height 260ms ease, border-radius 260ms ease, bottom 260ms ease',
-          overflow: 'hidden',
-          touchAction: 'none',
+       position: 'fixed',
+       left: '50%',
+       transform: 'translateX(-50%)',
+       bottom: 0,
+       width: '100%',
+       maxWidth: 760,
+       height: sheetHeight,
+       maxHeight: '100vh',
+       minHeight: 0,
+       background: 'rgba(250,250,250,0.98)',
+       border: '1px solid rgba(0,0,0,0.06)',
+       borderRadius: sheetOpen ? '50px 50px 0 0' : '40px 40px 0 0',
+       padding: 12,
+       boxShadow: '0 16px 40px rgba(0,0,0,0.18)',
+       fontFamily: 'system-ui,Segoe UI,Roboto,Helvetica,Arial',
+       fontSize: 14,
+       zIndex: 9999,
+       display: 'flex',
+       flexDirection: 'column',
+       alignItems: 'center',
+       gap: 12,
+       transition: isDragging ? 'none' : 'height 260ms ease, border-radius 260ms ease, bottom 260ms ease',
+       overflow: 'hidden',
+       touchAction: 'none',
         }}
       >
-        {/* Drag handle */}
-        <div style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', width: 44, height: 6, borderRadius: 6, background: 'rgba(0,0,0,0.12)', cursor: 'grab' }} onClick={toggleSheet} />
 
-        {/* Left: status and permissions */}
+      
+
+        {/* Drag handle */}
+  <div style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', width: 44, height: 6, borderRadius: 6, background: 'rgba(0,0,0,0.12)', cursor: 'grab', pointerEvents: 'auto', zIndex: 2 }} onClick={toggleSheet} />
+
+        {!sheetOpen && (
+          <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
+            <LocationCard
+              title="Fantana Purcarului"
+              miniDescription="A historic fountain and local landmark in Craiova"
+              distance="350 m"
+            />
+          </div>
+        )}
         
        
 
         {/* Expanded sheet content when open: larger, well-spaced buttons */}
-        {sheetOpen && (
-          <div style={{ position: 'absolute', left: 12, right: 12, top: 72, bottom: 12, overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            
+       
+{sheetOpen && (
+          <div
+            style={{
+              width: '100%',
+              paddingTop: 60,
+              paddingBottom: 12,
+              overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              height: '100%',
+              boxSizing: 'border-box'
+            }}
+          >
+            <LocationDetailsCard
+              title="Fantana Purcarului"
+              category="Landmarks & Monuments"
+              miniDescription="A historic fountain and local landmark in Craiova"
+              fullDescription="Fantana Purcarului is a well-known fountain in Craiova, recognized for its historical significance and unique design. This historic fountain has served the community for generations and represents an important piece of Craiova's urban heritage. The fountain's architecture and craftsmanship reflect the period in which it was built, and it continues to be a recognizable landmark for locals. While it may seem modest compared to grander monuments, it holds cultural significance and tells the story of everyday life in historic Craiova. The fountain's location makes it easy to include in a walking tour of the city's historic areas."
+              visitingTime="10-20 minutes"
+              cost="Free"
+              googleMapsUrl="https://maps.app.goo.gl/1jmfwUP6fWhG6aRC6"
+              address="Strada Matei Basarab, Craiova, Romania"
+              openingHours="24/7"
+              reviews={[
+                { author: "Matei", rating: 4, text: "Interesting historic fountain with local significance. Worth a quick stop." },
+                { author: "Nadia", rating: 3, text: "Small but historic landmark. Good to see while exploring the area." }
+              ]}
+            />
+            <LocationDetailsCard
+              title="Madona Dudu Church"
+              category="Religious Sites"
+              miniDescription="Historic church renowned for exceptional Byzantine mural paintings by Gheorghe Tattarescu"
+              fullDescription="The Madona Dudu Church is one of Craiova's most important religious and artistic monuments. Built in the 18th century, the church is famous for its exceptional Byzantine-style mural paintings by renowned artist Gheorghe Tattarescu that cover the interior walls and ceiling. These frescoes depict biblical scenes, saints, and religious figures in vivid colors that have been remarkably well preserved. The church's architecture combines Byzantine and Romanian traditional elements, with a distinctive bell tower and elegant proportions. The name 'Madona Dudu' comes from a local legend about a miraculous icon."
+              visitingTime="30-45 minutes"
+              cost="Free entry (donations welcome)"
+              googleMapsUrl="https://maps.app.goo.gl/pKt1ax14B3JvM5ET7"
+              address="Strada Brestei, Craiova, Romania"
+              openingHours="Daily: 08:00-19:00"
+              reviews={[
+                { author: "Simona", rating: 5, text: "The mural paintings are breathtaking. A spiritual and artistic gem." },
+                { author: "Florin", rating: 4, text: "Historic and beautiful. Worth a short visit." }
+              ]}
+            />
           </div>
         )}
       </div>
