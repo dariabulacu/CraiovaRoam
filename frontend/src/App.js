@@ -53,6 +53,18 @@ function App() {
     saveCategoryPrefs(categories);
     setShowCategorySelector(false);
     console.log('User selected categories:', categories);
+
+    // Send only preferences (categories) to backend
+    fetch('/api/preferences', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ categories })
+    })
+      .then((r) => r.json())
+      .then((resp) => {
+        console.log('Posted preferences:', resp);
+      })
+      .catch((e) => console.error('Failed to post preferences:', e));
   };
 
   // --- Marker lifecycle logs state ---

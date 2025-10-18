@@ -19,6 +19,8 @@ app.use(express.json());
 
 // Global variable to store location data
 let userLocation = null;
+// In-memory store for last submitted user preferences (categories only)
+let userPreferences = { categories: [] };
 
 // Connect to MongoDB
 mongoose.connect(MONGODB_URI)
@@ -65,6 +67,31 @@ app.get('/api/location', (req, res) => {
     success: true,
     data: userLocation
   });
+});
+
+// POST /api/preferences - Receive user category preferences only
+app.post('/api/preferences', (req, res) => {
+  try {
+    const { categories } = req.body || {};
+    if (!Array.isArray(categories)) {
+      return res.status(400).json({ success: false, message: 'categories must be an array of strings' });
+    }
+    // Normalize input: strings, trim, remove empties/duplicates
+    const norm = Array.from(new Set(categories
+      .map((c) => (typeof c === 'string' ? c.trim() : ''))
+      .filter(Boolean)));
+    userPreferences = { categories: norm };
+    console.log(`🎛️ Preferences received: ${norm.join(', ')}`);
+    return res.json({ success: true, count: norm.length });
+  } catch (err) {
+    console.error('❌ Error processing preferences:', err);
+    return res.status(500).json({ success: false, message: 'Error processing preferences' });
+  }
+});
+
+// GET /api/preferences - Return last submitted preferences (for debugging)
+app.get('/api/preferences', (req, res) => {
+  return res.json({ success: true, data: userPreferences });
 });
 
 // Start server
