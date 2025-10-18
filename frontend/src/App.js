@@ -2,6 +2,8 @@ import React, { useEffect, useState, useRef } from "react";
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import navigationIcon from './assets/Navigation-04.svg';
+import CategorySelector from './CategorySelector';
+import locationsData from './locations.json';
 
 // (Leaflet removed) Mapbox GL will be used instead when a token is provided.
 
@@ -66,12 +68,94 @@ function App() {
   const headingSamplesRef = useRef([]); // for smoothing compass data
   const lastDisplayedHeadingRef = useRef(null); // last heading shown in UI (for 10° threshold)
 
+  // --- Category and location state ---
+  const [showCategorySelector, setShowCategorySelector] = useState(false);
+  const [favoriteCategories, setFavoriteCategories] = useState([]);
+  const [locations, setLocations] = useState([]);
+  const [visibleLocations, setVisibleLocations] = useState([]);
+  const [allCategories, setAllCategories] = useState([]);
+
   const addLog = (msg) => {
     const time = new Date().toLocaleTimeString();
     setLogs((prev) => {
       const next = [`[${time}] ${msg}`, ...prev];
       return next.slice(0, 12); // keep last 12 entries
     });
+  };
+
+  // Category icons and colors
+  const categoryIcons = {
+    'Parks & Nature': '🌳',
+    'Museums & Art': '🎨',
+    'Religious Sites': '⛪',
+    'Sports & Recreation': '⚽',
+    'Shopping': '🛍️',
+    'Restaurants': '🍽️',
+    'Landmarks & Monuments': '🏛️',
+    'Cultural Venues': '🎭',
+    'Historic Districts': '🏰',
+    'Historic Sites': '📜'
+  };
+
+  const categoryColors = {
+    'Parks & Nature': '#4CAF50',
+    'Museums & Art': '#9C27B0',
+    'Religious Sites': '#FF9800',
+    'Sports & Recreation': '#2196F3',
+    'Shopping': '#E91E63',
+    'Restaurants': '#F44336',
+    'Landmarks & Monuments': '#795548',
+    'Cultural Venues': '#673AB7',
+    'Historic Districts': '#607D8B',
+    'Historic Sites': '#FF5722'
+  };
+
+  // Filter locations by favorite categories and assign priority
+  const filterLocationsByCategories = (allLocs, favCats) => {
+    if (!favCats || favCats.length === 0) return [];
+    
+    return allLocs
+      .filter(loc => favCats.includes(loc.category))
+      .map(loc => ({
+        ...loc,
+        priority: favCats.indexOf(loc.category) + 1
+      }))
+      .sort((a, b) => a.priority - b.priority);
+  };
+
+  // Load locations and check localStorage on mount
+  useEffect(() => {
+    const locs = locationsData.craiova_attractions || [];
+    setLocations(locs);
+
+    const cats = [...new Set(locs.map(loc => loc.category))];
+    setAllCategories(cats);
+
+    try {
+      const completed = localStorage.getItem('categorySelectionCompleted');
+      const savedCategories = localStorage.getItem('userFavoriteCategories');
+
+      if (completed === 'true' && savedCategories) {
+        const cats = JSON.parse(savedCategories);
+        setFavoriteCategories(cats);
+        const filtered = filterLocationsByCategories(locs, cats);
+        setVisibleLocations(filtered);
+      } else {
+        setShowCategorySelector(true);
+      }
+    } catch (e) {
+      console.error('Error loading from localStorage:', e);
+      setShowCategorySelector(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Handle category selection complete
+  const handleCategorySelectionComplete = (selectedCategories) => {
+    setShowCategorySelector(false);
+    setFavoriteCategories(selectedCategories);
+    const filtered = filterLocationsByCategories(locations, selectedCategories);
+    setVisibleLocations(filtered);
   };
 
   // Query permissions API for 'geolocation' if available
@@ -694,6 +778,76 @@ function App() {
           'icon-rotation-alignment': 'map'
         }
       });
+
+      // Add locations source and layers for favorite category markers
+      mb.addSource('locations', {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: []
+        }
+      });
+
+      // Base circle layer with category colors
+      mb.addLayer({
+        id: 'locations-base',
+        type: 'circle',
+        source: 'locations',
+        paint: {
+          'circle-radius': [
+            'interpolate', ['linear'], ['get', 'priority'],
+            1, 16,
+            5, 12,
+            10, 10
+          ],
+          'circle-color': ['get', 'color'],
+          'circle-stroke-width': 3,
+          'circle-stroke-color': '#ffffff',
+          'circle-opacity': 0.9
+        }
+      });
+
+      // Emoji symbol layer
+      mb.addLayer({
+        id: 'locations-emoji',
+        type: 'symbol',
+        source: 'locations',
+        layout: {
+          'text-field': ['get', 'emoji'],
+          'text-size': 18,
+          'text-allow-overlap': true,
+          'text-ignore-placement': true
+        }
+      });
+
+      // Click handler for location markers - show popup with miniDescription
+      mb.on('click', 'locations-base', (e) => {
+        if (!e.features || e.features.length === 0) return;
+        
+        const feature = e.features[0];
+        const props = feature.properties;
+        const coords = feature.geometry.coordinates.slice();
+
+        new mapboxgl.Popup()
+          .setLngLat(coords)
+          .setHTML(`
+            <div style="padding: 8px; font-family: system-ui;">
+              <h3 style="margin: 0 0 6px 0; font-size: 16px; color: #333;">${props.title}</h3>
+              <p style="margin: 0 0 6px 0; font-size: 12px; color: #666; font-weight: 600;">${props.category}</p>
+              <p style="margin: 0; font-size: 13px; color: #444; line-height: 1.4;">${props.miniDescription}</p>
+            </div>
+          `)
+          .addTo(mb);
+      });
+
+      // Change cursor on hover
+      mb.on('mouseenter', 'locations-base', () => {
+        mb.getCanvas().style.cursor = 'pointer';
+      });
+      mb.on('mouseleave', 'locations-base', () => {
+        mb.getCanvas().style.cursor = '';
+      });
+
       // If we already have a position when the map loads, update the indicator and center
       try {
         if (position) {
@@ -742,6 +896,68 @@ function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position, accuracy]);
+
+  // Update location markers when visibleLocations changes
+  useEffect(() => {
+    if (!MAPBOX_TOKEN) return;
+    const wrapper = mapRef.current;
+    if (!wrapper || wrapper.type !== 'mapbox') return;
+    const mb = wrapper.instance;
+
+    const src = mb.getSource('locations');
+    if (!src) return;
+
+    const features = visibleLocations.map(loc => {
+      const [lat, lng] = loc.googleMapsLocation;
+      return {
+        type: 'Feature',
+        geometry: {
+          type: 'Point',
+          coordinates: [lng, lat]
+        },
+        properties: {
+          id: loc.id,
+          title: loc.title,
+          category: loc.category,
+          miniDescription: loc.miniDescription,
+          priority: loc.priority || 999,
+          color: categoryColors[loc.category] || '#999',
+          emoji: categoryIcons[loc.category] || '📍'
+        }
+      };
+    });
+
+    try {
+      src.setData({
+        type: 'FeatureCollection',
+        features
+      });
+
+      // Auto-fit bounds to show all markers after selection
+      if (features.length > 0) {
+        const bounds = new mapboxgl.LngLatBounds();
+        features.forEach(f => bounds.extend(f.geometry.coordinates));
+        
+        if (position) {
+          bounds.extend(toLngLat(position));
+        }
+
+        setTimeout(() => {
+          try {
+            mb.fitBounds(bounds, {
+              padding: { top: 80, bottom: 220, left: 60, right: 60 },
+              maxZoom: 15,
+              duration: 1000
+            });
+          } catch (e) {}
+        }, 500);
+      }
+    } catch (e) {
+      console.error('Error updating location markers:', e);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleLocations, MAPBOX_TOKEN]);
+
   // Bottom sheet state and drag handlers
   const COLLAPSED_HEIGHT_PX = 84; // when sheet is collapsed
   const EXPANDED_VH = 70; // percent of viewport the sheet should cover when open
@@ -834,6 +1050,13 @@ function App() {
     
     <div style={{ height: "100vh", width: "100%", position: "relative" }}>
 
+      {/* Category Selector Modal */}
+      {showCategorySelector && (
+        <CategorySelector
+          onComplete={handleCategorySelectionComplete}
+          categories={allCategories}
+        />
+      )}
       
     {/* Map or waiting message */}
       {/* Map or waiting message */}
@@ -961,9 +1184,13 @@ function App() {
             >Locate</button>
 
             <button
-              onClick={() => { addLog('Opened extra menu item'); }}
-              style={{ padding: '14px 16px', borderRadius: 12, background: '#fff', color: '#222', border: '1px solid #e6e6e6', fontWeight: 800, width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.06)' }}
-            >More</button>
+              onClick={() => {
+                localStorage.removeItem('categorySelectionCompleted');
+                localStorage.removeItem('userFavoriteCategories');
+                window.location.reload();
+              }}
+              style={{ padding: '14px 16px', borderRadius: 12, background: '#ff6b6b', color: '#fff', border: 'none', fontWeight: 800, width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.06)' }}
+            >Reset Preferences</button>
           </div>
         )}
       </div>

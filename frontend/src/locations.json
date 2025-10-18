@@ -1,0 +1,573 @@
+{
+  "craiova_attractions": [
+    {
+      "reviews": [],
+      "id": 1,
+      "category": "Parks & Nature",
+      "title": "Nicolae Romanescu Park",
+      "miniDescription": "Largest natural park in Central and Eastern Europe with medieval castle, lakes, and zoo",
+      "fullDescription": "Nicolae Romanescu Park is the crown jewel of Craiova, spanning over 100 hectares. This magnificent park received a gold medal at the Universal Exhibition in Paris in 1900. Designed by French architect Emile Rendont, it features a romantic medieval-style castle, several picturesque lakes connected by a suspended bridge, waterfalls, a hippodrome, velodrome, and a zoo. The park's landscape design combines English and French garden styles, with winding paths, ancient trees, and beautifully maintained green spaces. The Summer Theater hosts cultural events throughout the year. It's perfect for walking, jogging, picnicking, or simply relaxing in nature.",
+      "visitingTime": "2-4 hours",
+      "cost": "Free entry (zoo may have separate fee of 5-10 Lei)",
+      "googleMapsLocation": "44.302060676802874, 23.79922717805115",
+      "googleMapsUrl": "https://maps.app.goo.gl/mksGBejxP3XC58ez8",
+      "address": "Nicolae Romanescu Park, Craiova, Romania",
+      "openingHours": "Daily: 06:00-22:00"
+  },
+    {
+      "id": 2,
+      "category": "Museums & Art",
+      "title": "Craiova Art Museum (Jean Mihail Palace)",
+      "miniDescription": "Stunning palace housing Romania's most important Brâncuși collection",
+      "fullDescription": "The Craiova Art Museum is housed in the magnificent Jean Mihail Palace, built between 1899-1907 by French architect Paul Gautreau in neo-classic and late-Baroque style. The palace features Carrara marble, Murano crystal, Lyon silks, and richly decorated interiors. The museum boasts the most important collection of Constantin Brâncuși's works in Romania, featuring sculptures and drawings by the world-renowned artist. The collection also includes Romanian and European paintings from the 15th to 20th centuries, decorative arts, and contemporary works. The palace itself is a work of art, with ornate interiors, grand staircases, and beautifully decorated rooms.",
+      "visitingTime": "1.5-2 hours",
+      "cost": "15 Lei adults (approx. €3), Free for students",
+      "googleMapsLocation": "44.31933471970197, 23.794999336230735",
+      "googleMapsUrl": "https://maps.app.goo.gl/2StcFE48DmcqqXeN7",
+      "address": "Calea Unirii nr. 15, Craiova 200419, Romania",
+      "openingHours": "Tuesday-Sunday: 10:00-17:00, Closed Mondays"
+        ,"reviews": []
+  },
+    {
+      "id": 3,
+      "category": "Museums & Art",
+      "title": "Oltenia Museum (Bănia House)",
+      "miniDescription": "Historic museum featuring a 30,000-year-old skull and Craiova's history",
+      "fullDescription": "The Oltenia Museum, located in Casa Băniei (Bănia House) dating from 1699, is one of the oldest and most important museums in Romania. Its crown jewel is a 30,000-year-old human skull, one of the oldest human remains found in Romania. The museum covers the entire history of Craiova and the Oltenia region, from prehistoric times to the modern era. Exhibits include archaeological artifacts, medieval weapons, traditional costumes, historical documents, and items related to local personalities. The building itself is a beautiful example of 17th-18th century architecture and was once the residence of the local governor (ban).",
+      "visitingTime": "1-1.5 hours",
+      "cost": "10-15 Lei (approx. €2-3)",
+      "googleMapsLocation": "44.31732962065859, 23.789859862566324",
+      "googleMapsUrl": "https://maps.app.goo.gl/gfR6Yg6ppK2VT1AW7",
+      "address": "Strada Matei Basarab 16, Craiova, Romania",
+      "openingHours": "Tuesday-Sunday: 10:00-18:00"
+        ,"reviews": []
+  },
+    {
+      "id": 4,
+      "category": "Parks & Nature",
+      "title": "Alexandru Buia Botanical Garden",
+      "miniDescription": "Peaceful botanical garden with diverse plant collections and greenhouses",
+      "fullDescription": "The Alexandru Buia Botanical Garden is a green oasis in the southwestern part of Craiova, covering approximately 17 hectares. Founded in 1952, the garden features an impressive collection of over 1,000 plant species from around the world, organized into thematic sections including medicinal plants, ornamental plants, and endemic Romanian species. The garden includes several greenhouses with tropical and subtropical plants, a Japanese garden, a rose garden, and a systematic section. It's an ideal place for nature lovers, students, and anyone seeking a peaceful retreat from the urban environment.",
+      "visitingTime": "1-2 hours",
+      "cost": "Free entry",
+      "googleMapsLocation": "44.32462922260946, 23.786141509247873",
+      "googleMapsUrl": "https://maps.app.goo.gl/UmH134kFFpE5YYPU7",
+      "address": "Strada Constantin Lecca 26, Craiova, Romania",
+      "openingHours": "Daily: 07:00-23:00"
+        ,"reviews": []
+  },
+    {
+      "id": 5,
+      "category": "Religious Sites",
+      "title": "Madona Dudu Church",
+      "miniDescription": "Historic church renowned for exceptional Byzantine mural paintings by Gheorghe Tattarescu",
+      "fullDescription": "The Madona Dudu Church is one of Craiova's most important religious and artistic monuments. Built in the 18th century, the church is famous for its exceptional Byzantine-style mural paintings by renowned artist Gheorghe Tattarescu that cover the interior walls and ceiling. These frescoes depict biblical scenes, saints, and religious figures in vivid colors that have been remarkably well preserved. The church's architecture combines Byzantine and Romanian traditional elements, with a distinctive bell tower and elegant proportions. The name 'Madona Dudu' comes from a local legend about a miraculous icon.",
+      "visitingTime": "30-45 minutes",
+      "cost": "Free entry (donations welcome)",
+      "googleMapsLocation": "44.31700736659792, 23.789990093902485",
+      "googleMapsUrl": "https://maps.app.goo.gl/pKt1ax14B3JvM5ET7",
+      "address": "Strada Brestei, Craiova, Romania",
+      "openingHours": "Daily: 08:00-19:00"
+        ,"reviews": []
+  },
+    {
+      "id": 6,
+      "category": "Sports & Recreation",
+      "title": "Ion Oblemenco Stadium",
+      "miniDescription": "Modern football stadium voted 4th most beautiful in the world in 2018",
+      "fullDescription": "The Ion Oblemenco Stadium is a state-of-the-art football venue that has put Craiova on the international sports map. Opened in 2017, this modern stadium was voted the 4th most beautiful stadium in the world in 2018 by Stadium Database. With a capacity of over 30,000 spectators, it features cutting-edge design, excellent sightlines from every seat, and impressive LED lighting systems. The stadium is home to CS Universitatea Craiova, one of Romania's most successful football clubs. Even if you're not attending a match, the stadium's striking architecture makes it worth a visit.",
+      "visitingTime": "1 hour (exterior) or 2-3 hours (match)",
+      "cost": "Free (exterior), Match tickets: 20-100 Lei (€4-20)",
+      "googleMapsLocation": "44.31425332722408, 23.784299893077254",
+      "googleMapsUrl": "https://maps.app.goo.gl/ijQqxLTKjf5AXekUA",
+      "address": "Strada Pelendava, Craiova, Romania"
+        ,"reviews": []
+  },
+    {
+      "id": 7,
+      "category": "Religious Sites",
+      "title": "Cosuna Monastery Church",
+      "miniDescription": "15th-century church, the oldest surviving structure in Craiova",
+      "fullDescription": "The Church of Cosuna Monastery (Coșuna-Bucovățul) is Craiova's oldest surviving structure, dating back to the 15th century. This small but historically significant church represents an important piece of medieval Romanian architecture. Built in the traditional Byzantine style with thick stone walls and a simple but elegant design, the church has witnessed centuries of Craiova's history. The interior features original frescoes, though many have faded over time, and a beautiful iconostasis. The church is surrounded by a peaceful courtyard with old trees, creating a serene atmosphere.",
+      "visitingTime": "30 minutes",
+      "cost": "Free entry (donations welcome)",
+      "googleMapsLocation": "44.30095540654107, 23.753726430052765",
+      "googleMapsUrl": "https://maps.app.goo.gl/3Spfv6g8Ey3EG4UH6",
+      "address": "Strada Cosuna, Craiova, Romania",
+      "openingHours": "Daily: 08:00-18:00"
+        ,"reviews": []
+  },
+    {
+      "id": 8,
+      "category": "Historic Districts",
+      "title": "Craiova Historic Center",
+      "miniDescription": "Beautifully renovated Belle Époque district with elegant architecture",
+      "fullDescription": "Craiova's Historic Center is considered one of the most beautiful in Romania, having been extensively renovated in the Belle Époque style. The pedestrian-friendly area features elegant buildings with ornate facades, charming cafes, restaurants, boutiques, and cultural venues. The main pedestrian street, Strada Alexandru Ioan Cuza, is lined with beautifully restored 19th and early 20th-century buildings that showcase various architectural styles including Art Nouveau and Neo-Romanian. The area comes alive in the evenings with locals and tourists enjoying the vibrant atmosphere.",
+      "visitingTime": "2-3 hours",
+      "cost": "Free (shopping and dining at your discretion)",
+      "googleMapsLocation": "44.31735384447887, 23.79906333021883",
+      "googleMapsUrl": "https://maps.app.goo.gl/QwE2g6yU3FTLykc47",
+      "address": "Strada Alexandru Ioan Cuza, Craiova, Romania"
+        ,"reviews": []
+  },
+    {
+      "id": 9,
+      "category": "Landmarks & Monuments",
+      "title": "Mihai Viteazu Square & Musical Fountain",
+      "miniDescription": "Central square with impressive fountain shows and elegant architecture",
+      "fullDescription": "Mihai Viteazu Square serves as the heart of Craiova, surrounded by elegant buildings including the City Hall designed by Ion Mincu and completed in 1916. The square features a statue of Mihai Viteazu (Michael the Brave) and the spectacular Musical Fountain. The fountain features choreographed water displays synchronized with music and colorful LED lights, creating a spectacular show that attracts crowds of locals and tourists. The City Hall building has a richly decorated interior with stucco, Venetian mosaics, and wrought iron grills. The surrounding square is a popular gathering place.",
+      "visitingTime": "30-45 minutes (fountain show: 15-20 minutes)",
+      "cost": "Free",
+      "googleMapsLocation": "44.31812825273406, 23.794933182735548",
+      "googleMapsUrl": "https://maps.app.goo.gl/BeU1kwdF5H1dsFt89",
+      "address": "Piața Mihai Viteazul, Craiova, Romania",
+      "note": "Fountain shows typically in summer evenings from 20:00"
+        ,"reviews": []
+  },
+    {
+      "id": 10,
+      "category": "Museums & Art",
+      "title": "Oltenia Museum of Natural Sciences",
+      "miniDescription": "Natural history museum with diverse collections of flora, fauna, and minerals",
+      "fullDescription": "The Oltenia Museum of Natural Sciences is a fascinating destination for nature enthusiasts and families. The museum houses extensive collections showcasing the natural heritage of the Oltenia region and beyond. Exhibits include taxidermied animals representing local and exotic fauna, geological specimens including minerals and fossils, botanical collections, and interactive displays about ecosystems and biodiversity. The museum is particularly strong in its representation of Danube Delta wildlife and Carpathian mountain species. Educational programs and temporary exhibitions make it engaging for all ages.",
+      "visitingTime": "1-1.5 hours",
+      "cost": "8-12 Lei (approx. €1.5-2.5)",
+      "googleMapsLocation": "44.325475241067096, 23.79239559029992",
+      "googleMapsUrl": "https://maps.app.goo.gl/n2qedpjTBmsYKTM9A",
+      "address": "Strada Popa Șapcă 8, Craiova, Romania",
+      "openingHours": "Tuesday-Sunday: 09:00-17:00"
+        ,"reviews": []
+  },
+    {
+      "id": 11,
+      "category": "Museums & Art",
+      "title": "Oltenia Museum of Ethnography",
+      "miniDescription": "Traditional culture museum showcasing Oltenia's folk heritage and crafts",
+      "fullDescription": "The Oltenia Museum of Ethnography offers a deep dive into the traditional culture and lifestyle of the Oltenia region. The museum's collections include traditional costumes with intricate embroidery, folk art, agricultural tools, household items, pottery, woodcarvings, and textiles that showcase the craftsmanship of local artisans through the centuries. Exhibits are organized thematically, covering topics such as traditional occupations, religious customs, folk celebrations, and daily life in rural Oltenia. The museum also features reconstructed traditional interiors showing how people lived in different historical periods.",
+      "visitingTime": "1 hour",
+      "cost": "8-12 Lei (approx. €1.5-2.5)",
+      "googleMapsLocation": "44.314636820601784, 23.792248738082083",
+      "googleMapsUrl": "https://maps.app.goo.gl/oEGvoHUZ8VbssdJg7",
+      "address": "Strada Matei Basarab, Craiova, Romania",
+      "openingHours": "Tuesday-Sunday: 10:00-18:00"
+        ,"reviews": []
+  },
+    {
+      "id": 12,
+      "category": "Cultural Venues",
+      "title": "Marin Sorescu National Theater",
+      "miniDescription": "Premier theater venue hosting international drama festivals and performances",
+      "fullDescription": "The Marin Sorescu National Theater is Craiova's premier cultural venue and one of Romania's most prestigious theaters. Named after the famous Romanian poet and playwright Marin Sorescu, the theater hosts a diverse repertoire of classical and contemporary plays, both Romanian and international. The theater is particularly known for organizing the international THEATER BRIDGES event and the Shakespeare Festival, attracting performers and audiences from around the world. The building itself is an architectural landmark, and the theater company is renowned for its innovative productions and talented actors.",
+      "visitingTime": "2-3 hours (performance)",
+      "cost": "30-80 Lei (€6-16) depending on performance",
+      "googleMapsLocation": "44.319220928546976, 23.799053393902618",
+      "googleMapsUrl": "https://maps.app.goo.gl/wAFC3RfoF9VaioM17",
+      "address": "Strada Alexandru Ioan Cuza 11, Craiova, Romania",
+      "website": "tncms.ro"
+        ,"reviews": []
+  },
+    {
+      "id": 13,
+      "category": "Religious Sites",
+      "title": "Metropolitan Cathedral of Saint Dimitrie",
+      "miniDescription": "Grand Orthodox cathedral built in 1889 with impressive architecture",
+      "fullDescription": "The Metropolitan Cathedral of Saint Great Martyr Dimitrie was built in 1889 on the site of an earlier church from the late 15th or early 16th century. It became an Orthodox cathedral in 1940 and serves as the seat of the Metropolitan of Oltenia. The cathedral features impressive neo-Byzantine architecture with a large central dome, beautiful frescoes, and ornate iconostasis. The interior is richly decorated with religious art, and the cathedral plays an important role in the spiritual life of Craiova. The building's imposing presence and architectural beauty make it one of the city's most recognizable landmarks.",
+      "visitingTime": "45 minutes - 1 hour",
+      "cost": "Free entry (donations welcome)",
+      "googleMapsLocation": "44.31595087765672, 23.791627001483317",
+      "googleMapsUrl": "https://maps.app.goo.gl/ju46PfCCdP3C9vzR8",
+      "address": "Strada Mitropolit Firmilian, Craiova, Romania",
+      "openingHours": "Daily: 07:00-20:00"
+        ,"reviews": []
+  },
+    {
+      "id": 14,
+      "category": "Religious Sites",
+      "title": "Saint Ilie Church",
+      "miniDescription": "Beautiful 18th-century church in Brâncovenesc architectural style",
+      "fullDescription": "Saint Ilie Church (Biserica Sfântu Ilie) was built in 1720 and is an excellent example of the Brâncovenesc style, a unique Romanian architectural style that blends traditional Romanian art with Byzantine and Venetian elements. The church features characteristic elements of this style including ornate stone carvings, arched windows, and a harmonious blend of architectural elements. The interior contains well-preserved frescoes and religious art. The church remains an active place of worship and represents an important part of Craiova's religious and architectural heritage.",
+      "visitingTime": "30 minutes",
+      "cost": "Free entry (donations welcome)",
+      "googleMapsLocation": "44.31695049240987, 23.796251082262042",
+      "googleMapsUrl": "https://maps.app.goo.gl/5eeNVavPr6CueAqr9",
+      "address": "Strada Sfântul Ilie, Craiova, Romania",
+      "openingHours": "Daily: 08:00-19:00"
+        ,"reviews": []
+  },
+    {
+      "id": 15,
+      "category": "Religious Sites",
+      "title": "All Saints Church",
+      "miniDescription": "Historic 18th-century church with traditional Romanian architecture",
+      "fullDescription": "All Saints Church (Biserica Tuturor Sfinților) was built in 1700 and represents another fine example of the Brâncovenesc architectural style. The church features traditional Romanian Orthodox architecture with beautiful proportions and decorative elements. The interior contains religious frescoes and icons that have been maintained over the centuries. The church's peaceful atmosphere and historical significance make it an important stop for those interested in religious architecture and Romanian Orthodox traditions. It continues to serve the local community as an active place of worship.",
+      "visitingTime": "30 minutes",
+      "cost": "Free entry (donations welcome)",
+      "googleMapsLocation": "44.318582742618844, 23.80505811193715",
+      "googleMapsUrl": "https://maps.app.goo.gl/SkLt39kTEvupxVFj9",
+      "address": "Strada Tuturor Sfinților, Craiova, Romania",
+      "openingHours": "Daily: 08:00-18:00"
+        ,"reviews": []
+  },
+    {
+      "id": 16,
+      "category": "Religious Sites",
+      "title": "Old Saint Gheorghe Church",
+      "miniDescription": "18th-century church showcasing traditional Brâncovenesc style",
+      "fullDescription": "Old Saint Gheorghe Church (Biserica Sfântu Gheorghe Vechi) was constructed in 1730 and is another beautiful example of Brâncovenesc architecture in Craiova. The church features the characteristic elements of this style including decorative stone work, arched entrances, and a harmonious architectural composition. The interior preserves original frescoes and religious art from the 18th century. The church's historical importance and architectural beauty make it a valuable cultural monument. It remains an active Orthodox church serving the local community.",
+      "visitingTime": "30 minutes",
+      "cost": "Free entry (donations welcome)",
+      "googleMapsLocation": "44.31641723899105, 23.80168025817318",
+      "googleMapsUrl": "https://maps.app.goo.gl/Uwoauw419eitT5gMA",
+      "address": "Strada Sfântul Gheorghe, Craiova, Romania",
+      "openingHours": "Daily: 08:00-18:00"
+        ,"reviews": []
+  },
+    {
+      "id": 17,
+      "category": "Religious Sites",
+      "title": "Jitianu Monastery",
+      "miniDescription": "16th-century monastery with medieval art collection and Church of St. Demetrius",
+      "fullDescription": "Jitianu Monastery was established in the 16th century, with its Church of St. Demetrius dating to 1657. The monastery is particularly notable for housing an impressive collection of medieval art objects, including religious icons, manuscripts, and liturgical items. The church features traditional Romanian Orthodox architecture with well-preserved frescoes depicting biblical scenes and saints. The monastery complex includes peaceful courtyards and gardens, providing a tranquil retreat from the city. It serves as both an active religious site and a repository of important cultural and artistic heritage.",
+      "visitingTime": "45 minutes - 1 hour",
+      "cost": "Free entry (donations welcome)",
+      "googleMapsLocation": "44.2720026531698, 23.801740939930646",
+      "googleMapsUrl": "https://maps.app.goo.gl/pWtkBjZ6JkWj9kvWA",
+      "address": "Strada Jitianu, Craiova, Romania",
+      "openingHours": "Daily: 08:00-19:00"
+        ,"reviews": []
+  },
+    {
+      "id": 18,
+      "category": "Religious Sites",
+      "title": "Mântuleasa Church",
+      "miniDescription": "Late 18th-century church with traditional Romanian Orthodox architecture",
+      "fullDescription": "Mântuleasa Church (Biserica Mântuleasa) was built in 1786 and represents the later period of Brâncovenesc architectural influence. The church features traditional Romanian Orthodox design elements with a focus on harmonious proportions and decorative details. The interior contains religious frescoes and icons that reflect the artistic traditions of the late 18th century. The church's peaceful atmosphere and historical significance make it an important part of Craiova's religious heritage. It continues to serve as an active place of worship for the local Orthodox community.",
+      "visitingTime": "30 minutes",
+      "cost": "Free entry (donations welcome)",
+      "googleMapsLocation": "44.312190279345394, 23.796584247870758",
+      "googleMapsUrl": "https://maps.app.goo.gl/ffLVTpS8fYBT7zA69",
+      "address": "Strada Mântuleasa, Craiova, Romania",
+      "openingHours": "Daily: 08:00-18:00"
+        ,"reviews": []
+  },
+    {
+      "id": 19,
+      "category": "Religious Sites",
+      "title": "Saint Nicolas Church",
+      "miniDescription": "Late 18th-century church completing Craiova's Brâncovenesc heritage",
+      "fullDescription": "Saint Nicolas Church (Biserica Sfântul Nicolae) was constructed in 1794 and represents one of the later examples of Brâncovenesc style architecture in Craiova. The church features traditional Romanian Orthodox architectural elements with careful attention to decorative details and proportions. The interior preserves original frescoes and religious art from the late 18th century. The church's historical importance lies in its representation of the continuation of traditional Romanian architectural styles into the modern era. It remains an active Orthodox church serving the community.",
+      "visitingTime": "30 minutes",
+      "cost": "Free entry (donations welcome)",
+      "googleMapsLocation": "44.31858249089641, 23.788604024047373",
+      "googleMapsUrl": "https://maps.app.goo.gl/CiKrKG4iRH5j8QU96",
+      "address": "Strada Sfântul Nicolae, Craiova, Romania",
+      "openingHours": "Daily: 08:00-18:00"
+        ,"reviews": []
+  },
+    {
+      "id": 20,
+      "category": "Parks & Nature",
+      "title": "Tineretului Park",
+      "miniDescription": "Second-largest park in Craiova, a 60-hectare forest park for recreation",
+      "fullDescription": "Tineretului Park (Youth Park) is Craiova's second-largest park, covering over 60 hectares of forest area. Rehabilitated in 2009, the park serves multiple purposes including biodiversity conservation, recreation, tourism, and pollution abatement. The park features extensive walking and jogging paths through natural forest areas, playgrounds for children, sports facilities, and open spaces for picnics and relaxation. The forest environment provides a refreshing escape from urban life, with mature trees creating a natural canopy. It's popular with locals for morning jogs, family outings, and outdoor activities.",
+      "visitingTime": "1.5-3 hours",
+      "cost": "Free entry",
+      "googleMapsLocation": "44.31004809312776, 23.760223438081642",
+      "googleMapsUrl": "https://maps.app.goo.gl/HTRJgWvCAD4MqKq36",
+      "address": "Bulevardul Tineretului, Craiova, Romania",
+      "openingHours": "Daily: 06:00-22:00"
+        ,"reviews": []
+    },
+    {
+      "id": 21,
+      "category": "Parks & Nature",
+      "title": "Grădina Rovine",
+      "miniDescription": "Tranquil urban garden with landscaped paths, pond, and local events",
+      "fullDescription": "Grădina Rovine is a charming urban oasis offering a peaceful retreat in the heart of Craiova. This beautifully landscaped garden features winding pathways, comfortable benches, diverse tree species, colorful flower beds, and a small decorative pond. The garden is meticulously maintained and provides a serene environment for relaxation, reading, or quiet contemplation. It occasionally hosts local cultural events, small concerts, and community gatherings. The garden's intimate scale and careful design make it a favorite spot for locals seeking a quick escape from the urban bustle.",
+      "visitingTime": "30 minutes - 1 hour",
+      "cost": "Free entry",
+      "googleMapsLocation": "44.32666439578986, 23.821336570939042",
+      "googleMapsUrl": "https://maps.app.goo.gl/ZcYXknJBs6r7eqgU6",
+      "address": "Strada Rovine, Craiova, Romania",
+      "openingHours": "Daily: 07:00-21:00"
+        ,"reviews": []
+  },
+    {
+      "id": 22,
+      "category": "Parks & Nature",
+      "title": "English Park",
+      "miniDescription": "Serene park with lush gardens and cultural events",
+      "fullDescription": "English Park (Parcul Englez) is a beautifully designed green space that lives up to its name with landscaping inspired by English garden traditions. The park features manicured lawns, mature trees, flower gardens, and winding paths that create a romantic and peaceful atmosphere. The park occasionally hosts cultural events, outdoor exhibitions, and community activities. Its central location makes it easily accessible, and it serves as a popular spot for afternoon walks, picnics, and relaxation. The park's elegant design and well-maintained grounds make it a pleasant destination year-round.",
+      "visitingTime": "45 minutes - 1.5 hours",
+      "cost": "Free entry",
+      "googleMapsLocation": "44.317987878447546, 23.79648088503947",
+      "googleMapsUrl": "https://maps.app.goo.gl/ahCgsCF63nAyRh8AA",
+      "address": "Bulevardul Carol I, Craiova, Romania",
+      "openingHours": "Daily: 06:00-22:00"
+        ,"reviews": []
+  },
+    {
+      "id": 23,
+      "category": "Restaurants",
+      "title": "Casa Ghincea",
+      "miniDescription": "Traditional restaurant serving bean soup in bread bowls and meat platters",
+      "fullDescription": "Casa Ghincea is an excellent traditional Romanian restaurant offering authentic Oltenian cuisine in a charming setting. The restaurant is famous for its bean soup served in a hollowed-out bread bowl (ciorbă de fasole în pâine) and spectacular meat selections served on a sword (tocană pe sabie). The menu features traditional Romanian dishes prepared with local ingredients and time-honored recipes. The rustic interior with traditional Romanian decor creates a cozy, authentic atmosphere. The restaurant is popular for both casual meals and special occasions, offering a true taste of regional culinary traditions.",
+      "visitingTime": "1-1.5 hours",
+      "cost": "50-80 Lei per person (€10-16)",
+      "googleMapsLocation": "44.317778, 23.799722",
+      "googleMapsUrl": "https://www.google.com/maps?q=44.317778,23.799722",
+      "address": "Strada Brestei, Craiova, Romania",
+      "openingHours": "Daily: 12:00-23:00"
+        ,"reviews": []
+  },
+    {
+      "id": 24,
+      "category": "Restaurants",
+      "title": "The Manor Restaurant & Lounge",
+      "miniDescription": "Upscale restaurant offering steakhouse, seafood, and breakfast options",
+      "fullDescription": "The Manor Restaurant & Lounge is an upscale dining establishment offering a sophisticated menu that includes premium steaks, fresh seafood, and international cuisine. The restaurant is particularly popular for breakfast and brunch, serving items like poached eggs, pancakes, and continental breakfast options. The elegant interior design creates a refined atmosphere suitable for business lunches, romantic dinners, or special celebrations. The extensive wine list complements the menu perfectly. Professional service and attention to detail make dining here a memorable experience. The lounge area is perfect for cocktails and after-dinner drinks.",
+      "visitingTime": "1.5-2 hours",
+      "cost": "80-150 Lei per person (€16-30)",
+      "googleMapsLocation": "44.319444, 23.801389",
+      "googleMapsUrl": "https://www.google.com/maps?q=44.319444,23.801389",
+      "address": "Strada Alexandru Ioan Cuza, Craiova, Romania",
+      "openingHours": "Daily: 08:00-24:00"
+        ,"reviews": []
+  },
+    {
+      "id": 25,
+      "category": "Restaurants",
+      "title": "Iberico",
+      "miniDescription": "Spanish-inspired restaurant in Old Centre with tapas, pizza, and breakfast",
+      "fullDescription": "Iberico is a popular restaurant in Craiova's Old Centre offering a diverse menu inspired by Spanish and Mediterranean cuisine. The restaurant is known for its excellent tapas selection, wood-fired pizzas, and decadent chocolate fondant dessert. The breakfast menu features items like poached eggs, fresh pastries, and continental options. The modern, stylish interior creates a welcoming atmosphere for any time of day. The outdoor terrace is particularly pleasant during warm weather. Iberico has become a favorite spot for both locals and visitors seeking quality food in a relaxed, contemporary setting.",
+      "visitingTime": "1-1.5 hours",
+      "cost": "50-90 Lei per person (€10-18)",
+      "googleMapsLocation": "44.3174425965255, 23.79867728041042",
+      "googleMapsUrl": "https://maps.app.goo.gl/nrMxrcmaZR6v4oCS8",
+      "address": "Strada Alexandru Ioan Cuza, Craiova, Romania",
+      "openingHours": "Daily: 08:00-23:00"
+        ,"reviews": []
+  },
+    {
+      "id": 26,
+      "category": "Restaurants",
+      "title": "Craft Restaurant",
+      "miniDescription": "Modern restaurant with creative cuisine and craft beverages",
+      "fullDescription": "Craft Restaurant represents Craiova's modern dining scene with its creative approach to cuisine and emphasis on quality ingredients. The menu features innovative dishes that blend international influences with local ingredients, creating unique flavor combinations. The restaurant is particularly known for its craft beer selection and creative cocktails. The contemporary interior design with industrial touches creates a trendy, urban atmosphere. Craft is popular with younger crowds and food enthusiasts looking for something beyond traditional offerings. The restaurant also hosts occasional themed dinners and tasting events.",
+      "visitingTime": "1-1.5 hours",
+      "cost": "60-100 Lei per person (€12-20)",
+      "googleMapsLocation": "44.31581622142427, 23.801795683059293",
+      "googleMapsUrl": "https://maps.app.goo.gl/JxiuyL5P9vT8JvAy8",
+      "address": "Strada Unirii, Craiova, Romania",
+      "openingHours": "Monday-Saturday: 12:00-24:00, Sunday: 12:00-22:00"
+        ,"reviews": []
+  },
+    {
+      "id": 27,
+      "category": "Landmarks & Monuments",
+      "title": "Administrative Palace of Craiova",
+      "miniDescription": "Neoclassical government building with impressive architecture",
+      "fullDescription": "The Administrative Palace of Craiova is an imposing neoclassical building that serves as the headquarters of the Dolj County Council. The palace features impressive columns, ornate decorations, and a commanding presence in the city center. Built in the early 20th century, the building showcases the architectural ambitions of the era with its grand facade, symmetrical design, and attention to decorative details. The interior, though not regularly open to the public, features marble staircases, ornate ceilings, and elegant meeting rooms. The palace stands as a symbol of civic pride and administrative authority in Craiova.",
+      "visitingTime": "15-30 minutes (exterior viewing)",
+      "cost": "Free (exterior viewing only)",
+      "googleMapsLocation": "44.31817507616988, 23.79545779098997",
+      "googleMapsUrl": "https://maps.app.goo.gl/1vHYfyeJRMMxCdFP6",
+      "address": "Calea Unirii, Craiova, Romania"
+        ,"reviews": []
+  },
+    {
+      "id": 28,
+      "category": "Landmarks & Monuments",
+      "title": "Craiova City Hall",
+      "miniDescription": "Historic building designed by Ion Mincu with ornate interior decorations",
+      "fullDescription": "Craiova City Hall is a beautiful historic building designed by renowned Romanian architect Ion Mincu and completed in 1916. The building represents Romanian national architectural style with influences from traditional Romanian and Byzantine design. The exterior features elegant proportions and decorative elements, while the interior is richly decorated with stucco work, Venetian mosaics, and wrought iron grills. The building houses the offices of the city's mayor and municipal administration. While the interior is not regularly open for tours, the building's impressive exterior and its prominent location in Mihai Viteazu Square make it an important architectural landmark.",
+      "visitingTime": "15-20 minutes (exterior viewing)",
+      "cost": "Free (exterior viewing only)",
+      "googleMapsLocation": "44.31863601745134, 23.796599214801248",
+      "googleMapsUrl": "https://maps.app.goo.gl/x54NQqQYFF6zvW519",
+      "address": "Piața Mihai Viteazul, Craiova, Romania"
+        ,"reviews": []
+  },
+    {
+      "id": 29,
+      "category": "Landmarks & Monuments",
+      "title": "Mihai Viteazu Statue",
+      "miniDescription": "Monument honoring Michael the Brave in the central square",
+      "fullDescription": "The statue of Mihai Viteazu (Michael the Brave) stands prominently in the square that bears his name, honoring one of Romania's most celebrated historical figures. Michael the Brave was the Prince of Wallachia who briefly united the three Romanian principalities in 1600. The bronze statue depicts him in military attire, symbolizing his role as a warrior and unifier. The monument serves as a focal point of the square and a popular meeting place for locals. It represents an important piece of Romanian national identity and historical memory, reminding visitors of the region's rich history.",
+      "visitingTime": "10-15 minutes",
+      "cost": "Free",
+      "googleMapsLocation": "44.31809244807749, 23.794005196777217",
+      "googleMapsUrl": "https://maps.app.goo.gl/H8zas71h5JaatR3z8",
+      "address": "Piața Mihai Viteazul, Craiova, Romania"
+        ,"reviews": []
+  },
+  
+    {
+      "id": 30,
+      "category": "Landmarks & Monuments",
+      "title": "William Shakespeare Square",
+      "miniDescription": "Public square dedicated to Shakespeare, hosting cultural events",
+      "fullDescription": "William Shakespeare Square is a public space in Craiova dedicated to the famous English playwright, reflecting the city's strong theatrical traditions and its connection to Shakespeare through the annual Shakespeare Festival. The square serves as a venue for outdoor theatrical performances, cultural events, and public gatherings. It features modern urban design with seating areas, green spaces, and sometimes temporary art installations. The square is particularly lively during the Shakespeare Festival and Theater Bridges events when it transforms into an outdoor performance space. It's a pleasant spot for relaxation and often hosts impromptu street performances.",
+      "visitingTime": "20-30 minutes",
+      "cost": "Free",
+      "googleMapsLocation": "44.319722, 23.801111",
+      "googleMapsUrl": "https://www.google.com/maps?q=44.319722,23.801111",
+      "address": "Piața William Shakespeare, Craiova, Romania"
+        ,"reviews": []
+  },
+    {
+      "id": 31,
+      "category": "Landmarks & Monuments",
+      "title": "Frații Buzești Square",
+      "miniDescription": "Historic square named after the Buzești brothers, hosting events",
+      "fullDescription": "Frații Buzești Square (Buzești Brothers Square) is named after the Buzești family, important figures in Romanian history. The square serves as a public gathering space and occasionally hosts cultural events, markets, and outdoor performances, particularly during festivals like Theater Bridges. The square features a mix of historic and modern architecture, with buildings from different periods surrounding the open space. It's a pleasant area for walking and experiencing local life. The square connects several important streets and serves as a crossroads in the city's urban fabric.",
+      "visitingTime": "15-20 minutes",
+      "cost": "Free",
+      "googleMapsLocation": "44.320833, 23.800278",
+      "googleMapsUrl": "https://www.google.com/maps?q=44.320833,23.800278",
+      "address": "Piața Frații Buzești, Craiova, Romania"
+        ,"reviews": []
+  },
+    {
+      "id": 32,
+      "category": "Historic Sites",
+      "title": "Craiova Old Town",
+      "miniDescription": "Historic district with antique shops and vintage treasures",
+      "fullDescription": "Craiova's Old Town is the historic heart of the city, featuring narrow streets, historic buildings, and a concentration of antique shops and vintage stores. The area preserves elements of Craiova's past with buildings from the 18th and 19th centuries, some showing traditional Romanian architectural elements. The Old Town is known for its antique shops where you can find vintage furniture, old books, traditional crafts, and various collectibles. Walking through the Old Town provides a sense of Craiova's historical layers and offers opportunities to discover hidden gems. The area is gradually being revitalized while maintaining its historic character.",
+      "visitingTime": "1-1.5 hours",
+      "cost": "Free (shopping at your discretion)",
+      "googleMapsLocation": "44.317500, 23.799444",
+      "googleMapsUrl": "https://www.google.com/maps?q=44.317500,23.799444",
+      "address": "Old Town District, Craiova, Romania"
+        ,"reviews": []
+  },
+    {
+      "id": 33,
+      "category": "Historic Sites",
+      "title": "Ancient Citadel Ruins",
+      "miniDescription": "Archaeological remains of Craiova's medieval fortress",
+      "fullDescription": "The ruins of Craiova's ancient citadel represent the remains of the medieval fortress that once protected the city. While much of the original structure has been lost to time, the remaining archaeological site provides insight into Craiova's medieval past and its strategic importance in the region. The site includes foundation walls, defensive structures, and archaeological layers that tell the story of the city's development from medieval times. Information panels help visitors understand the historical significance of the site. Though not as visually impressive as intact castles, the ruins are important for understanding Craiova's origins and medieval history.",
+      "visitingTime": "30-45 minutes",
+      "cost": "Free",
+      "googleMapsLocation": "44.316944, 23.798611",
+      "googleMapsUrl": "https://www.google.com/maps?q=44.316944,23.798611",
+      "address": "Near Old Town, Craiova, Romania"
+        ,"reviews": []
+  },
+    {
+      "id": 34,
+      "category": "Museums & Art",
+      "title": "Oltenia Museum of History and Archaeology",
+      "miniDescription": "Archaeological museum with artifacts from prehistoric to modern times",
+      "fullDescription": "The Oltenia Museum of History and Archaeology houses extensive collections documenting the history of the Oltenia region from prehistoric times through the modern era. The museum's archaeological collections include artifacts from Paleolithic, Neolithic, Bronze Age, and Iron Age settlements in the region. Roman and Dacian artifacts illustrate the area's importance during ancient times. Medieval collections include weapons, tools, coins, and everyday objects. The museum also features exhibits on the region's more recent history, including the Ottoman period and modern Romanian history. Detailed explanations and well-organized displays make the museum educational and engaging for history enthusiasts.",
+      "visitingTime": "1.5-2 hours",
+      "cost": "10-15 Lei (€2-3)",
+      "googleMapsLocation": "44.317352968398225, 23.789948033948654",
+      "googleMapsUrl": "https://maps.app.goo.gl/HNx6hMqhDjpxDxHt5",
+      "address": "Strada Madona Dudu 14, Craiova, Romania",
+      "openingHours": "Tuesday-Sunday: 10:00-18:00"
+        ,"reviews": []
+  },
+    {
+       "id": 35,
+      "category": "Restaurants",
+      "title": "Big Ben",
+      "miniDescription": "Archaeological museum with artifacts from prehistoric to modern times",
+      "fullDescription": "The Oltenia Museum of History and Archaeology houses extensive collections documenting the history of the Oltenia region from prehistoric times through the modern era. The museum's archaeological collections include artifacts from Paleolithic, Neolithic, Bronze Age, and Iron Age settlements in the region. Roman and Dacian artifacts illustrate the area's importance during ancient times. Medieval collections include weapons, tools, coins, and everyday objects. The museum also features exhibits on the region's more recent history, including the Ottoman period and modern Romanian history. Detailed explanations and well-organized displays make the museum educational and engaging for history enthusiasts.",
+      "visitingTime": "1.5-2 hours",
+      "cost": "30-100 Lei (€6-20)",
+      "googleMapsLocation": "44.314782250215174, 23.802975782261843",
+      "googleMapsUrl": "https://maps.app.goo.gl/jYDMCY3Ct3eyKLfy6",
+      "address": "Strada Mircea Vodă 1, Craiova 200589",
+      "openingHours": "Monday-Sunday: 10:00-00:00"
+        ,"reviews": []
+  },
+    
+    {
+        "id": 36,
+        "category": "Historic Sites",
+        "title": "Enchanted Castle (Castelul Fermecat)",
+        "miniDescription": "A fairy-tale castle surrounded by the natural beauty of Nicolae Romanescu Park.",
+        "fullDescription": "Castelul Fermecat is a charming, fairy-tale style castle located in Nicolae Romanescu Park, known for its whimsical architecture and picturesque setting.",
+        "visitingTime": "30 minutes",
+        "cost": "Free entry",
+        "googleMapsLocation": "44.30180255496925, 23.81002556192354",
+        "googleMapsUrl": "https://maps.app.goo.gl/xsg1rBMn98HYV4328",
+        "address": "Nicolae Romanescu Park, Craiova, Romania"
+        ,"reviews": []
+  },
+      {
+        "id": 37,
+        "category": "Landmarks & Monuments",
+        "title": "Wall of Europe (Zidul Europa)",
+        "miniDescription": "A beautiful blend of rich history and stunning architecture that captivates every traveler.",
+        "fullDescription": "Zidul Europa is an architectural landmark in Craiova, blending history and modern design, and symbolizing unity across Europe.",
+        "visitingTime": "15-30 minutes",
+        "cost": "Free",
+        "googleMapsLocation": "44.321706588297644, 23.787767127769662",
+        "googleMapsUrl": "https://maps.app.goo.gl/ix3wP3atUaS8bNeM6",
+        "address": "Strada Mihai Viteazul 30, Craiova"
+        ,"reviews": []
+  },
+      {
+        "id": 38,
+        "category": "Landmarks & Monuments",
+        "title": "Suspended Bridge (Podul Suspendat)",
+        "miniDescription": "A breathtaking architectural gem in Nicolae Romanescu Park, perfect for unforgettable photos and nature walks.",
+        "fullDescription": "The Suspended Bridge is a picturesque structure in Nicolae Romanescu Park, ideal for walks and photography, and a favorite spot for visitors.",
+        "visitingTime": "30 minutes",
+        "cost": "Free entry",
+        "googleMapsLocation": "44.301524360888294, 23.810437997563202",
+        "googleMapsUrl": "https://maps.app.goo.gl/y2nXqfmvLLUoY9Ct8",
+        "address": "Nicolae Romanescu Park, Craiova, Romania"
+        ,"reviews": []
+  },
+      {
+        "id": 39,
+        "category": "Landmarks & Monuments",
+        "title": "Fantana Purcarului",
+        "miniDescription": "A historic fountain and local landmark in Craiova.",
+        "fullDescription": "Fantana Purcarului is a well-known fountain in Craiova, recognized for its historical significance and unique design.",
+        "visitingTime": "10-20 minutes",
+        "cost": "Free",
+        "googleMapsLocation":"44.31631065181403, 23.791890646026978",
+        "googleMapsUrl":"https://maps.app.goo.gl/1jmfwUP6fWhG6aRC6",
+        "address": "Strada Matei Basarab, Craiova, Romania"
+  ,"reviews": []
+  },
+      {
+        "id": 40,
+        "category": "Landmarks & Monuments",
+        "title": "Crucea Eroilor Revolutiei",
+        "miniDescription": "A monument honoring the heroes of the Romanian Revolution.",
+        "fullDescription": "Crucea Eroilor Revolutiei is a memorial cross dedicated to the heroes of the Romanian Revolution, serving as a place of remembrance and reflection.",
+        "visitingTime": "10-20 minutes",
+        "cost": "Free",
+        "googleMapsLocation":"44.31870494115021, 23.79666950343395",
+        "googleMapsUrl":"https://maps.app.goo.gl/N3hiQTSY1Gh6yhXk6",
+        "address": "Strada Alexandru Ioan Cuza 7, Craiova, Romania"
+      }],
+  "metadata": {
+    "totalLocations": 40,
+    "city": "Craiova",
+    "country": "Romania",
+    "region": "Oltenia",
+    "categories": [
+      "Parks & Nature",
+      "Museums & Art",
+      "Religious Sites",
+      "Sports & Recreation",
+      "Shopping",
+      "Restaurants",
+      "Landmarks & Monuments",
+      "Cultural Venues",
+      "Historic Districts",
+      "Historic Sites"
+    ],
+    "currency": "Romanian Leu (Lei)",
+    "approximateExchangeRate": "1 EUR = 5,09 Lei",
+    "language": "Romanian",
+    "timezone": "Eastern European Time (EET, UTC+2)"
+  ,"reviews": []
+  }
+}
