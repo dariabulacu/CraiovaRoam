@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
+import navigationIcon from './assets/Navigation-04.svg';
 
 // (Leaflet removed) Mapbox GL will be used instead when a token is provided.
 
@@ -36,6 +37,18 @@ function sendLocationInfoToServer(locationData) {
 }
 
 function App() {
+  // --- Marker lifecycle logs state ---
+  const [markerLogs, setMarkerLogs] = React.useState([]);
+  // Helper to add a log
+  const addMarkerLog = React.useCallback((msg) => {
+    setMarkerLogs(logs => [
+      `${new Date().toLocaleTimeString()} ${msg}`,
+      ...logs.slice(0, 19)
+    ]);
+  }, []);
+  // Ref to pass log function to updateMapIndicator
+  const addMarkerLogRef = React.useRef(addMarkerLog);
+  React.useEffect(() => { addMarkerLogRef.current = addMarkerLog; }, [addMarkerLog]);
   const [position, setPosition] = useState(null);
   const [accuracy, setAccuracy] = useState(null);
   const [status, setStatus] = useState("idle"); // idle | requesting | success | error
@@ -48,8 +61,10 @@ function App() {
   const [heading, setHeading] = useState(null);
   const mapContainerRef = useRef(null); // for Mapbox map container
   const mapboxMarkerRef = useRef(null);
-  const headingSamplesRef = useRef([]);
-  const mapOrientedRef = useRef(false); // whether we've rotated the map to follow heading
+  const mapOrientedRef = useRef(false); // whether we've rotated the map to follow compass
+  const smoothedHeadingRef = useRef(null); // smoothed heading for rotation
+  const headingSamplesRef = useRef([]); // for smoothing compass data
+  const lastDisplayedHeadingRef = useRef(null); // last heading shown in UI (for 10° threshold)
 
   const addLog = (msg) => {
     const time = new Date().toLocaleTimeString();
@@ -103,7 +118,7 @@ function App() {
             updateMapIndicator(latLon, accuracy, heading);
             if (mapRef.current && mapRef.current.setView) {
               // Use higher initial zoom (18) for first position
-              mapRef.current.setView(latLon, 18, { animate: true });
+              mapRef.current.setView(latLon, 16, { animate: true });
             }
           } catch (e) {}
         },
@@ -135,7 +150,7 @@ function App() {
               setAccuracy(accuracy);
               if (typeof hdg === "number" && !Number.isNaN(hdg)) {
                 setHeading(hdg);
-                try { handleHeading(hdg); } catch (e) {}
+                // Don't use GPS heading for rotation - compass only
               }
               sendLocationInfoToServer({ latitude, longitude, accuracy });
               setStatus("success");
@@ -147,16 +162,8 @@ function App() {
 
               if (mapRef.current && following) {
                 try {
-                  // If heading is available, compute a lookahead point so the map faces the heading
-                  if (typeof hdg === "number" && !Number.isNaN(hdg)) {
-                    // look 40 meters ahead by default
-                    const lookahead = computeDestination(latLon, hdg, 40);
-                    // Preserve current zoom level when following
-                    mapRef.current.setView(lookahead, null, { animate: true });
-                  } else {
-                    // Preserve current zoom level when following
-                    mapRef.current.setView(latLon, null, { animate: true });
-                  }
+                  // Center directly on position (no lookahead offset)
+                  mapRef.current.setView(latLon, null, { animate: true });
                 } catch (e) {
                   addLog(`Map setView failed: ${e?.message || e}`);
                 }
@@ -189,6 +196,69 @@ function App() {
       if (watchIdRef.current != null && navigator.geolocation && navigator.geolocation.clearWatch) {
         navigator.geolocation.clearWatch(watchIdRef.current);
         watchIdRef.current = null;
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Device Orientation API for real-time compass heading (works even when stationary)
+  useEffect(() => {
+    let orientationHandler = null;
+
+    const startOrientation = () => {
+      orientationHandler = (event) => {
+        // Get compass heading from device orientation
+        let compassHeading = null;
+        
+        if (event.webkitCompassHeading !== undefined) {
+          // iOS provides webkitCompassHeading (0-360, 0 = North)
+          compassHeading = event.webkitCompassHeading;
+        } else if (event.alpha !== null) {
+          // Android uses alpha (0-360, 0 = North when device is flat)
+          compassHeading = 360 - event.alpha;
+        }
+
+        if (compassHeading !== null && !isNaN(compassHeading)) {
+          // Don't set heading directly - let rotateMapToCompass handle it with smoothing
+          try {
+            // Use compass-only rotation (handles smoothing and 10° threshold internally)
+            rotateMapToCompass(compassHeading);
+          } catch (e) {
+            console.error('Error handling compass heading:', e);
+          }
+        }
+      };
+
+      // Request permission for iOS 13+
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission()
+          .then(response => {
+            if (response === 'granted') {
+              window.addEventListener('deviceorientation', orientationHandler, true);
+              addLog('Compass orientation enabled (iOS)');
+            } else {
+              addLog('Compass permission denied');
+            }
+          })
+          .catch(err => {
+            addLog(`Compass permission error: ${err.message}`);
+          });
+      } else if (window.DeviceOrientationEvent) {
+        // Android or older iOS
+        window.addEventListener('deviceorientationabsolute', orientationHandler, true);
+        window.addEventListener('deviceorientation', orientationHandler, true);
+        addLog('Compass orientation enabled');
+      } else {
+        addLog('Device orientation not supported');
+      }
+    };
+
+    startOrientation();
+
+    return () => {
+      if (orientationHandler) {
+        window.removeEventListener('deviceorientation', orientationHandler, true);
+        window.removeEventListener('deviceorientationabsolute', orientationHandler, true);
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -312,80 +382,100 @@ function App() {
   // Create a DOM element for a Mapbox marker with the same appearance
   const createMarkerElement = (headingDeg) => {
     const el = document.createElement('div');
-    // Blue arrow marker (points up when rotation is 0)
-    el.style.width = '36px';
-    el.style.height = '36px';
+    // Custom navigation arrow marker (points up when rotation is 0)
+    el.style.width = '48px';
+    el.style.height = '48px';
     el.style.display = 'flex';
     el.style.alignItems = 'center';
     el.style.justifyContent = 'center';
-    el.style.boxShadow = '0 6px 18px rgba(0,0,0,0.18)';
+    el.style.filter = 'drop-shadow(0 4px 8px rgba(0,0,0,0.25))';
     el.style.transform = mapOrientedRef.current ? 'rotate(0deg)' : `rotate(${headingDeg ?? 0}deg)`;
-    el.innerHTML = `
-      <svg width="22" height="22" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-        <g transform="translate(0,0)">
-          <path d="M12 2 L19 20 L12 16 L5 20 Z" fill="#007aff" stroke="#005bb5" stroke-width="0.5" />
-        </g>
-      </svg>
-    `;
+    el.innerHTML = `<img src="${navigationIcon}" alt="navigation" style="width: 100%; height: 100%;" />`;
     return el;
   };
 
-  // Handle heading samples and decide when to rotate the map to match heading
-  const handleHeading = (hdg) => {
-    if (typeof hdg !== 'number' || Number.isNaN(hdg)) return;
+  // Smoothed compass rotation handler with exponential moving average
+  const rotateMapToCompass = (compassHeading) => {
+    if (typeof compassHeading !== 'number' || Number.isNaN(compassHeading)) return;
+    
+    // Smooth the heading using exponential moving average with longer window
     const now = Date.now();
     const samples = headingSamplesRef.current;
-    // push and keep last 1200ms of samples
-    samples.push({ t: now, hdg });
-    while (samples.length && now - samples[0].t > 1200) samples.shift();
-
-    // need at least 4 samples to consider
-    if (samples.length < 4) return;
-
-    // compute mean resultant length R for circular data
+    
+    // Keep last 1000ms of samples for more aggressive smoothing
+    samples.push({ t: now, hdg: compassHeading });
+    while (samples.length && now - samples[0].t > 1000) samples.shift();
+    
+    // Calculate circular mean for compass data (handles 0°/360° wraparound)
     let sumX = 0, sumY = 0;
     for (const s of samples) {
       const rad = (s.hdg * Math.PI) / 180;
       sumX += Math.cos(rad);
       sumY += Math.sin(rad);
     }
-    const avgX = sumX / samples.length;
-    const avgY = sumY / samples.length;
-    const R = Math.sqrt(avgX * avgX + avgY * avgY);
-
-    // If headings are consistent (R close to 1) and we are following, orient the map
-    if (R > 0.92 && following && mapRef.current && mapRef.current.type === 'mapbox') {
-      try {
-        const meanRad = Math.atan2(avgY, avgX);
-        const meanDeg = (meanRad * 180) / Math.PI;
-        // Mapbox rotateTo expects bearing in degrees (clockwise from north)
-        const mb = mapRef.current.instance;
-        if (mb && mb.rotateTo) {
-          // Only rotate if change is significant (>6°) to prevent jitter
-          const currentBearing = mb.getBearing ? mb.getBearing() : 0;
-          const diff = Math.abs(((meanDeg - currentBearing + 540) % 360) - 180);
-          if (diff > 6) {
-            mb.rotateTo(meanDeg, { duration: 300 });
-          }
-        } else if (mb && mb.easeTo) {
-          mb.easeTo({ bearing: meanDeg, duration: 300 });
-        }
-        mapOrientedRef.current = true;
-        // when map oriented, ensure marker shows upright arrow
-        if (mapboxMarkerRef.current && mapboxMarkerRef.current.getElement) {
-          const el = mapboxMarkerRef.current.getElement();
-          if (el) el.style.transform = 'rotate(0deg)';
-        }
-      } catch (e) {
-        // ignore
-      }
+    const avgRad = Math.atan2(sumY / samples.length, sumX / samples.length);
+    let smoothedHeading = (avgRad * 180 / Math.PI);
+    if (smoothedHeading < 0) smoothedHeading += 360;
+    
+    // Apply exponential smoothing with previous value for extra smoothness
+    if (smoothedHeadingRef.current !== null) {
+      const alpha = 0.15; // Lower smoothing factor = much smoother (was 0.3)
+      // Handle wraparound for circular averaging
+      let diff = smoothedHeading - smoothedHeadingRef.current;
+      if (diff > 180) diff -= 360;
+      if (diff < -180) diff += 360;
+      smoothedHeading = smoothedHeadingRef.current + alpha * diff;
+      if (smoothedHeading < 0) smoothedHeading += 360;
+      if (smoothedHeading >= 360) smoothedHeading -= 360;
+    }
+    smoothedHeadingRef.current = smoothedHeading;
+    
+    // Only update UI heading if difference is >= 10 degrees
+    if (lastDisplayedHeadingRef.current === null) {
+      setHeading(Math.round(smoothedHeading));
+      lastDisplayedHeadingRef.current = smoothedHeading;
     } else {
-      // not consistent or not following -> do not auto-orient
+      let headingDiff = Math.abs(((smoothedHeading - lastDisplayedHeadingRef.current + 540) % 360) - 180);
+      if (headingDiff >= 10) {
+        setHeading(Math.round(smoothedHeading));
+        lastDisplayedHeadingRef.current = smoothedHeading;
+      }
+    }
+    
+    // Only rotate map when following is enabled
+    if (!following || !mapRef.current || mapRef.current.type !== 'mapbox') {
+      // not following -> just rotate the marker
       mapOrientedRef.current = false;
       if (mapboxMarkerRef.current && mapboxMarkerRef.current.getElement) {
         const el = mapboxMarkerRef.current.getElement();
-        if (el) el.style.transform = `rotate(${hdg ?? 0}deg)`;
+        if (el) el.style.transform = `rotate(${smoothedHeading}deg)`;
       }
+      return;
+    }
+
+    // When following, rotate the map to match smoothed compass
+    try {
+      const mb = mapRef.current.instance;
+      if (mb && mb.getBearing) {
+        const currentBearing = mb.getBearing();
+        // Only update if change is significant (>8°) to prevent jitter
+        const diff = Math.abs(((smoothedHeading - currentBearing + 540) % 360) - 180);
+        if (diff > 8) {
+          if (mb.rotateTo) {
+            mb.rotateTo(smoothedHeading, { duration: 800 }); // Even longer duration for smoother rotation
+          } else if (mb.easeTo) {
+            mb.easeTo({ bearing: smoothedHeading, duration: 800 });
+          }
+        }
+      }
+      mapOrientedRef.current = true;
+      // when map is oriented, keep marker pointing up
+      if (mapboxMarkerRef.current && mapboxMarkerRef.current.getElement) {
+        const el = mapboxMarkerRef.current.getElement();
+        if (el) el.style.transform = 'rotate(0deg)';
+      }
+    } catch (e) {
+      // ignore rotation errors
     }
   };
 
@@ -399,25 +489,25 @@ function App() {
   };
 
   // helper: create a GeoJSON polygon approximating a circle around center (lat,lon)
-  const createAccuracyPolygon = (center, radiusMeters, points = 48) => {
-    if (!center || !radiusMeters) return null;
-    const coords = [];
-    for (let i = 0; i < points; i++) {
-      const bearing = (i * 360) / points;
-      const p = computeDestination(center, bearing, radiusMeters);
-      coords.push([p[1], p[0]]); // geojson is [lon, lat]
-    }
-    // close ring
-    coords.push(coords[0]);
-    return {
-      type: 'Feature',
-      geometry: {
-        type: 'Polygon',
-        coordinates: [coords],
-      },
-      properties: {},
-    };
-  };
+  // const createAccuracyPolygon = (center, radiusMeters, points = 48) => {
+  //   if (!center || !radiusMeters) return null;
+  //   const coords = [];
+  //   for (let i = 0; i < points; i++) {
+  //     const bearing = (i * 360) / points;
+  //     const p = computeDestination(center, bearing, radiusMeters);
+  //     coords.push([p[1], p[0]]); // geojson is [lon, lat]
+  //   }
+  //   // close ring
+  //   coords.push(coords[0]);
+  //   return {
+  //     type: 'Feature',
+  //     geometry: {
+  //       type: 'Polygon',
+  //       coordinates: [coords],
+  //     },
+  //     properties: {},
+  //   };
+  // };
 
   // Update or create the map indicator (marker + accuracy polygon) on Mapbox maps
   const updateMapIndicator = (pos, acc, hdg) => {
@@ -426,37 +516,90 @@ function App() {
     if (!wrapper || wrapper.type !== 'mapbox') return;
     const mb = wrapper.instance;
 
-    if (!pos) return;
-    const lngLat = [pos[1], pos[0]];
-
-    if (!mapboxMarkerRef.current) {
-      const el = createMarkerElement(hdg);
-      mapboxMarkerRef.current = new mapboxgl.Marker({ element: el }).setLngLat(lngLat).addTo(mb);
-      const popup = new mapboxgl.Popup({ offset: 12 }).setHTML(`<div>Lat: ${pos[0].toFixed(5)}, Lon: ${pos[1].toFixed(5)}<br/>Accuracy: ${acc ? `${Math.round(acc)} m` : 'N/A'}</div>`);
-      mapboxMarkerRef.current.setPopup(popup);
-    } else {
-      mapboxMarkerRef.current.setLngLat(lngLat);
-      const el = mapboxMarkerRef.current.getElement();
-      if (el) el.style.transform = mapOrientedRef.current ? 'rotate(0deg)' : `rotate(${hdg ?? 0}deg)`;
-      if (mapboxMarkerRef.current.getPopup) {
-        const popup = mapboxMarkerRef.current.getPopup();
-        if (popup) popup.setHTML(`<div>Lat: ${pos[0].toFixed(5)}, Lon: ${pos[1].toFixed(5)}<br/>Accuracy: ${acc ? `${Math.round(acc)} m` : 'N/A'}</div>`);
-      }
+    // Validate position data - COMPREHENSIVE CHECKS
+    const log = addMarkerLogRef.current;
+    if (!pos || !Array.isArray(pos) || pos.length < 2) {
+      log && log('Invalid position array: ' + JSON.stringify(pos));
+      return;
     }
-    try { handleHeading(hdg); } catch (e) {}
-
-    if (acc) {
-      const poly = createAccuracyPolygon(pos, acc, 64);
-      const src = mb.getSource('accuracy');
-      if (src) {
-        try {
-          src.setData({ type: 'FeatureCollection', features: [poly] });
-        } catch (e) {}
-      }
-    } else {
-      const src = mb.getSource('accuracy');
-      if (src) src.setData({ type: 'FeatureCollection', features: [] });
+    if (typeof pos[0] !== 'number' || typeof pos[1] !== 'number') {
+      log && log('Position contains non-numeric values: ' + JSON.stringify(pos));
+      return;
     }
+    if (isNaN(pos[0]) || isNaN(pos[1])) {
+      log && log('Position contains NaN: ' + JSON.stringify(pos));
+      return;
+    }
+    if (pos[0] === 0 && pos[1] === 0) {
+      log && log('Ignoring [0,0] coordinates');
+      return;
+    }
+    // Additional validation: check reasonable lat/lon ranges
+    if (pos[0] < -90 || pos[0] > 90 || pos[1] < -180 || pos[1] > 180) {
+      log && log('Position out of valid range: ' + JSON.stringify(pos));
+      return;
+    }
+    
+    // Use the EXACT same conversion for both marker and accuracy circle
+    // pos is [lat, lon], Mapbox needs [lon, lat]
+    const lngLat = toLngLat(pos);  // Use the helper function for consistency
+
+    // Validate lngLat again after conversion
+    if (!lngLat || lngLat.length < 2 || isNaN(lngLat[0]) || isNaN(lngLat[1])) {
+      console.warn('Invalid lngLat after conversion:', lngLat);
+      return;
+    }
+
+    // Hide the existing marker if present
+    if (mapboxMarkerRef.current && mapboxMarkerRef.current.getElement) {
+      mapboxMarkerRef.current.getElement().style.display = 'none';
+    }
+
+    // Add a new Mapbox marker using the documented API and your blue arrow element
+    if (!mb._customDebugMarker) {
+      // Create the blue arrow element
+      const arrowEl = document.createElement('div');
+      arrowEl.style.width = '48px';
+      arrowEl.style.height = '48px';
+      arrowEl.style.display = 'flex';
+      arrowEl.style.alignItems = 'center';
+      arrowEl.style.justifyContent = 'center';
+      arrowEl.style.filter = 'drop-shadow(0 4px 8px rgba(0,0,0,0.25))';
+      arrowEl.innerHTML = `<img src="${navigationIcon}" alt="navigation" style="width: 100%; height: 100%;" />`;
+
+      mb._customDebugMarker = new mapboxgl.Marker({
+        element: arrowEl,
+        draggable: true,
+        anchor: 'bottom',
+        scale: 1.2
+      })
+      .setLngLat(lngLat)
+      .addTo(mb);
+    } else {
+      mb._customDebugMarker.setLngLat(lngLat);
+    }
+
+    // Update accuracy circle - uses the SAME pos format [lat, lon]
+    // if (acc && acc > 0) {
+    //   const poly = createAccuracyPolygon(pos, acc, 64);  // Same pos input as marker
+    //   if (poly) {
+    //     const src = mb.getSource('accuracy');
+    //     if (src) {
+    //       try {
+    //         src.setData({ type: 'FeatureCollection', features: [poly] });
+    //       } catch (e) {
+    //         console.error('Error updating accuracy polygon:', e);
+    //       }
+    //     }
+    //   }
+    // } else {
+    //   const src = mb.getSource('accuracy');
+    //   if (src) {
+    //     try {
+    //       src.setData({ type: 'FeatureCollection', features: [] });
+    //     } catch (e) {}
+    //   }
+    // }
   };
 
   // Public helper to show the user indicator and optionally recenter the map
@@ -483,13 +626,20 @@ function App() {
       center: position ? toLngLat(position) : [23.316, 44.33],
       zoom: 18, // Higher initial zoom level
       attributionControl: false,
+      touchZoomRotate: true, // Enable pinch zoom and rotation
+      dragPan: true,         // Enable drag to pan
     });
+
+    // Explicitly enable touch zoom and pinch zoom for mobile
+    mb.touchZoomRotate.enable();
+    mb.dragPan.enable();
 
     const wrapper = {
       type: 'mapbox',
       instance: mb,
       setView: (latLon, zoom, opts) => {
         try {
+          // Center directly on the position (no offset)
           mb.easeTo({ center: toLngLat(latLon), zoom: zoom ?? mb.getZoom(), duration: opts?.animate ? 500 : 0 });
         } catch (e) {
           /* ignore */
@@ -543,42 +693,29 @@ function App() {
     if (!wrapper || wrapper.type !== 'mapbox') return;
     const mb = wrapper.instance;
 
-    // create/update marker
-    if (position) {
-      const lngLat = [position[1], position[0]];
-      if (!mapboxMarkerRef.current) {
-        const el = createMarkerElement(heading);
-        mapboxMarkerRef.current = new mapboxgl.Marker({ element: el }).setLngLat(lngLat).addTo(mb);
-        const popup = new mapboxgl.Popup({ offset: 12 }).setHTML(`<div>Lat: ${position[0].toFixed(5)}, Lon: ${position[1].toFixed(5)}<br/>Accuracy: ${accuracy ? `${Math.round(accuracy)} m` : 'N/A'}</div>`);
-        mapboxMarkerRef.current.setPopup(popup);
-      } else {
-        mapboxMarkerRef.current.setLngLat(lngLat);
-        // update rotation
-        const el = mapboxMarkerRef.current.getElement();
-        if (el) el.style.transform = `rotate(${heading ?? 0}deg)`;
-        // update popup content
-        if (mapboxMarkerRef.current.getPopup) {
-          const popup = mapboxMarkerRef.current.getPopup();
-          if (popup) popup.setHTML(`<div>Lat: ${position[0].toFixed(5)}, Lon: ${position[1].toFixed(5)}<br/>Accuracy: ${accuracy ? `${Math.round(accuracy)} m` : 'N/A'}</div>`);
-        }
-      }
-
-      // update accuracy polygon
-      if (accuracy) {
-        const poly = createAccuracyPolygon(position, accuracy, 64);
-        const src = mb.getSource('accuracy');
-        if (src) {
-          try {
-            src.setData({ type: 'FeatureCollection', features: [poly] });
-          } catch (e) {}
-        }
-      } else {
-        const src = mb.getSource('accuracy');
-        if (src) src.setData({ type: 'FeatureCollection', features: [] });
-      }
+    // Only update accuracy polygon here - marker is updated by updateMapIndicator
+    if (position && Array.isArray(position) && position.length >= 2) {
+      // Validate coordinates
+      if (typeof position[0] !== 'number' || typeof position[1] !== 'number') return;
+      if (isNaN(position[0]) || isNaN(position[1])) return;
+      if (position[0] === 0 && position[1] === 0) return; // Ignore [0,0] coordinates
+      
+      // Update accuracy polygon only
+      // if (accuracy) {
+      //   // const poly = createAccuracyPolygon(position, accuracy, 64);
+      //   const src = mb.getSource('accuracy');
+      //   if (src) {
+      //     try {
+      //       src.setData({ type: 'FeatureCollection', features: [poly] });
+      //     } catch (e) {}
+      //   }
+      // } else {
+      //   const src = mb.getSource('accuracy');
+      //   if (src) src.setData({ type: 'FeatureCollection', features: [] });
+      // }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [position, accuracy, heading]);
+  }, [position, accuracy]);
   // Bottom sheet state and drag handlers
   const COLLAPSED_HEIGHT_PX = 84; // when sheet is collapsed
   const EXPANDED_VH = 70; // percent of viewport the sheet should cover when open
@@ -668,7 +805,11 @@ function App() {
   }, [isDragging, onDragMove, onDragEnd]);
 
   return (
+    
     <div style={{ height: "100vh", width: "100%", position: "relative" }}>
+
+      
+    {/* Map or waiting message */}
       {/* Map or waiting message */}
       {position ? (
         MAPBOX_TOKEN ? (
