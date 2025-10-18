@@ -1,12 +1,11 @@
-require('dotenv').config();
 const mongoose = require('mongoose');
 const config = require('./index');
 
 const connect = async () => {
-    const uri = config.MONGODB_URI;
     try {
-        await mongoose.connect(uri, config.MONGODB_OPTIONS);
+        await mongoose.connect(config.MONGODB_URI);
         console.log('Connected to MongoDB Atlas');
+        return mongoose.connection;
     } catch (err) {
         console.error('Failed to connect to MongoDB:', err.message);
         process.exit(1);
@@ -14,9 +13,13 @@ const connect = async () => {
 };
 
 const close = async () => {
-    await mongoose.disconnect();
+    if (mongoose.connection.readyState) {
+        await mongoose.connection.close();
+        console.log('MongoDB connection closed');
+    }
 };
 
+// Handle graceful shutdown
 process.on('SIGINT', async () => {
     await close();
     process.exit(0);

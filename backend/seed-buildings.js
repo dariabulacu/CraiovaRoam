@@ -1,7 +1,6 @@
 // This script seeds the MongoDB database with sample buildings in Craiova
 const mongoose = require('mongoose');
 const config = require('./src/config');
-const db = require('./src/config/db');
 const { Building } = require('./src/models');
 
 // Sample buildings in Craiova, Romania with coordinates
@@ -111,7 +110,8 @@ const buildings = [
 async function seedBuildings() {
   try {
     console.log('Connecting to MongoDB...');
-    await db.connect();
+    await mongoose.connect(config.MONGODB_URI);
+    console.log('Connected to MongoDB');
     
     // First check if we already have buildings
     const count = await Building.countDocuments();
@@ -143,7 +143,7 @@ async function seedBuildings() {
     console.error('❌ Error seeding data:', err);
   } finally {
     console.log('Closing database connection...');
-    await db.close();
+    await mongoose.connection.close();
     process.exit(0);
   }
 }

@@ -1,31 +1,27 @@
 {
-  "name": "my-node-backend",
+  "name": "craiovaroam-backend",
   "version": "1.0.0",
-  "description": "A Node.js backend application",
+  "description": "CraiovaRoam backend API for historical buildings exploration",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon --watch src --exec node src/server.js",
-    "test": "jest",
     "seed": "node seed-buildings.js",
     "query": "node query-buildings.js"
   },
   "dependencies": {
-    "express": "^4.17.1",
-    "dotenv": "^10.0.0",
-    "mongoose": "^6.0.0",
-    "cors": "^2.8.5",
-    "helmet": "^4.6.0",
-    "morgan": "^1.10.0",
-    "axios": "^1.6.0"
+    "express": "^4.18.2",
+    "dotenv": "^16.3.1",
+    "mongoose": "^8.0.0"
   },
   "devDependencies": {
-    "jest": "^27.0.0",
-    "eslint": "^7.32.0",
-    "prettier": "^2.5.1",
-    "nodemon": "^2.0.0"
+    "nodemon": "^3.0.1",
+    "axios": "^1.6.0"
   },
-  "keywords": [],
+  "keywords": ["craiova", "buildings", "geolocation", "map", "history"],
   "author": "",
-  "license": "ISC"
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
 }
