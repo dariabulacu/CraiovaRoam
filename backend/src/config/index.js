@@ -1,6 +1,6 @@
 const config = {
     PORT: process.env.PORT || 3000,
-    MONGODB_URI: process.env.MONGODB_URI || process.env.DB_URI || 'mongodb://localhost:27017/craiova_roam',
+    MONGODB_URI: process.env.MONGODB_URI || 'mongodb+srv://bogdanc2206_db_user:du95mTyZyx1ZaFNJ@firstcluster.wgp2iy9.mongodb.net/?retryWrites=true&w=majority&appName=Firstcluster',
     MONGODB_OPTIONS: {
         useNewUrlParser: true,
         useUnifiedTopology: true,

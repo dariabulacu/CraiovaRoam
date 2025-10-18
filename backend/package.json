@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon --watch src --exec node src/server.js",
-    "test": "jest"
+    "test": "jest",
+    "seed": "node seed-buildings.js",
+    "query": "node query-buildings.js"
   },
   "dependencies": {
     "express": "^4.17.1",
@@ -14,7 +16,8 @@
     "mongoose": "^6.0.0",
     "cors": "^2.8.5",
     "helmet": "^4.6.0",
-    "morgan": "^1.10.0"
+    "morgan": "^1.10.0",
+    "axios": "^1.6.0"
   },
   "devDependencies": {
     "jest": "^27.0.0",

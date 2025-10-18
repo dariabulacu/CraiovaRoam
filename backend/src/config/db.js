@@ -3,22 +3,12 @@ const mongoose = require('mongoose');
 const config = require('./index');
 
 const connect = async () => {
-    let uri = config.MONGODB_URI;
-
-    // Support placeholder insertion for URIs like mongodb+srv://user:<db_password>@... 
-    const password = process.env.DB_PASSWORD || process.env.MONGODB_PASSWORD || '';
-    if (uri && uri.includes('<db_password>')) {
-        if (!password) {
-            console.error('DB_PASSWORD is not set but required by MONGODB_URI');
-            process.exit(1);
-        }
-        uri = uri.replace('<db_password>', encodeURIComponent(password));
-    }
+    const uri = config.MONGODB_URI;
     try {
-    await mongoose.connect(uri, config.MONGODB_OPTIONS);
-        console.log('Connected to MongoDB');
+        await mongoose.connect(uri, config.MONGODB_OPTIONS);
+        console.log('Connected to MongoDB Atlas');
     } catch (err) {
-        console.error('Failed to connect to MongoDB', err);
+        console.error('Failed to connect to MongoDB:', err.message);
         process.exit(1);
     }
 };
