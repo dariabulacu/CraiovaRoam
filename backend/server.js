@@ -238,23 +238,28 @@ app.post('/api/recommendations', async (req, res) => {
     }
 
     console.log('Loaded locations:', allLocations.length);
+    console.log('User preferred categories (in order):', categories);
 
-    const minimal = allLocations.map((a) => ({
-      id: a.id,
-      title: a.title,
-      category: a.category,
-      address: a.address,
-    }));
+    // Sort locations by category preference: preferred categories first, then others
+    const categoryOrder = new Map(categories.map((c, i) => [c, i]));
+    const sortedLocations = allLocations.slice().sort((a, b) => {
+      const aOrder = categoryOrder.get(a.category);
+      const bOrder = categoryOrder.get(b.category);
+      // If both in preferred categories, sort by preference order
+      if (aOrder !== undefined && bOrder !== undefined) return aOrder - bOrder;
+      // Preferred categories come first
+      if (aOrder !== undefined) return -1;
+      if (bOrder !== undefined) return 1;
+      // If neither preferred, maintain original order
+      return 0;
+    });
 
-    const system = 'You are a concise travel assistant for Craiova. Only return valid JSON. No extra text.';
-    const prompt = `Preferred categories (ordered): ${categories.join(' | ') || '(none)'}\n` +
-      `Desired max: ${count}\n` +
-      `Locations (id | title | category | address):\n` +
-      minimal.map(l => `- ${l.id} | ${l.title} | ${l.category} | ${l.address || ''}`).join('\n') +
-      `\n\nRules:\n` +
-      `- Choose up to N items that best match earlier categories.\n` +
-      `- Prefer diversity but respect order.\n` +
-      `- Output a JSON object: { "recommendations": [{ "id": number, "reason": string }] }`;
+    const system = 'You are a helpful assistant. Only return valid JSON. No extra text.';
+    const prompt = `Here are the locations sorted by user preferences (preferred categories first):\n\n` +
+      `User preferred categories in order: ${categories.join(', ') || 'none'}\n\n` +
+      JSON.stringify(sortedLocations, null, 2) +
+      `\n\nSimply return them back to me in this exact JSON format with ALL fields intact:\n` +
+      `{ "recommendations": [full location objects with all fields] }`;
 
     const ai = await openai.chat.completions.create({
       model: OPENAI_MODEL,
@@ -278,25 +283,8 @@ app.post('/api/recommendations', async (req, res) => {
     const recs = Array.isArray(parsed.recommendations) ? parsed.recommendations : [];
     console.log('🎯 Extracted recommendations array:', recs);
 
-    // sanitize and cap
-    const setIds = new Set(minimal.map(l => String(l.id)));
-    const clean = recs
-      .map(r => ({ id: r?.id, reason: typeof r?.reason === 'string' ? r.reason : undefined }))
-      .filter(r => r.id !== undefined && setIds.has(String(r.id)))
-      .slice(0, count);
-
-    // simple fallback if AI returns nothing
-    let result = clean;
-    if (!result.length) {
-      const order = new Map(categories.map((c, i) => [c, i]));
-      result = minimal
-        .slice()
-        .sort((a, b) => (order.get(a.category) ?? 1e9) - (order.get(b.category) ?? 1e9))
-        .slice(0, count)
-        .map(l => ({ id: l.id, reason: `Matches ${l.category}` }));
-    }
-
-    return res.json({ ok: true, model: OPENAI_MODEL, recommendations: result });
+    // For now, just return what OpenAI gave us
+    return res.json({ ok: true, model: OPENAI_MODEL, recommendations: recs });
   } catch (err) {
     console.error('AI recommendations error:', err);
     return res.status(500).json({ ok: false, message: 'Failed to generate recommendations' });
