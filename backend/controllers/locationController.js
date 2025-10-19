@@ -66,7 +66,7 @@ const receiveLocation = (req, res) => {
         } else {
           return;
         }
-
+        console.log('Processing coordinate:', lat, lon);
         if (Number.isNaN(lat) || Number.isNaN(lon)) return;
 
         const dist = haversine(latitudeFloat, longitudeFloat, lat, lon);
@@ -110,8 +110,7 @@ const receiveLocation = (req, res) => {
 
       if (!Array.isArray(pairs)) new Error('coordinates.json must be an array');
 
-    // console.log('📍 Location received:', userLocation);
-    console.log(acceptedCoordinatesArray)
+    
     res.json({
       success: true,
       message: 'Location received successfully',
