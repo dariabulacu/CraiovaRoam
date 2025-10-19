@@ -13,7 +13,8 @@ const LocationDetailsCard = ({
   address,
   openingHours,
   reviews = [],
-  distance
+  distance,
+  onRouteClick
 }) => (
   <div className="location-details-card">
     <h2 style={{ margin: '0 0 0.5rem 0', color: '#2d3a4a' }}>{title}</h2>
@@ -26,6 +27,14 @@ const LocationDetailsCard = ({
     <div style={{ marginBottom: 6 }}><strong>Cost:</strong> {cost}</div>
     <div style={{ marginBottom: 10 }}>
       <strong>Google Maps:</strong> <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer">View location</a>
+      {onRouteClick && (
+        <button
+          style={{ marginLeft: 12, marginTop: 12, padding: '6px 16px', background: '#3b7ddd', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer', fontWeight: 500 }}
+          onClick={onRouteClick}
+        >
+          Take me to the location
+        </button>
+      )}
     </div>
     {reviews.length > 0 && (
       <div style={{ marginTop: 10 }}>

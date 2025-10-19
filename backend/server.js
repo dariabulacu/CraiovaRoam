@@ -187,6 +187,8 @@ app.post('/api/location', (req, res) => {
           d = Math.round(d);
           d = d + " m"
           fullLoc.distance = d;
+          fullLoc.latitude = acceptedLoc.latitude;
+          fullLoc.longitude = acceptedLoc.longitude;
           acceptedLocationsDetailed.push(fullLoc);
         }
       }

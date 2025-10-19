@@ -167,6 +167,7 @@ function App() {
     console.log('Location info sent successfully:', data);
     if (data.success && Array.isArray(data.data)) {
       setLocationsClose(data.data);
+      console.log(data.data)
       for (const loc of data.data) {
         if (!mainQueue.contains(loc)){
           mainQueue.enqueue(loc);
@@ -606,6 +607,8 @@ function App() {
     return [latLon[1], latLon[0]];
   };
 
+
+
   // helper: create a GeoJSON polygon approximating a circle around center (lat,lon)
   // const createAccuracyPolygon = (center, radiusMeters, points = 48) => {
   //   if (!center || !radiusMeters) return null;
@@ -969,6 +972,59 @@ function App() {
     }
   }, []);
 
+  async function handleShowRoute(userLat, userLon, destLat, destLon) {
+    if (!MAPBOX_TOKEN) {
+      addLog('Mapbox token missing, cannot show route');
+      return;
+    }
+    // Always use lon,lat order for Mapbox
+    const url = `https://api.mapbox.com/directions/v5/mapbox/walking/${userLon},${userLat};${destLon},${destLat}?geometries=geojson&access_token=${MAPBOX_TOKEN}`;
+    console.log( 'Fetching route from', userLat, userLon, 'to', destLat, destLon);
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!data.routes || !data.routes[0]) {
+        addLog('No route found');
+        return;
+      }
+      const routeGeo = data.routes[0].geometry;
+      // Add or update route on map
+      const wrapper = mapRef.current;
+      if (!wrapper || wrapper.type !== 'mapbox') return;
+      const mb = wrapper.instance;
+      // Remove previous route if exists
+      if (mb.getLayer('route-line')) {
+        mb.removeLayer('route-line');
+      }
+      if (mb.getSource('route')) {
+        mb.removeSource('route');
+      }
+      mb.addSource('route', { type: 'geojson', data: { type: 'Feature', geometry: routeGeo } });
+      mb.addLayer({
+        id: 'route-line',
+        type: 'line',
+        source: 'route',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#3b9ddd', 'line-width': 6, 'line-opacity': 0.85 }
+      });
+      // Optionally fit bounds to route
+      if (mb.fitBounds && routeGeo && routeGeo.coordinates) {
+        const coords = routeGeo.coordinates;
+        const bounds = coords.reduce(
+          (b, c) => b.extend(c),
+          new mapboxgl.LngLatBounds(coords[0], coords[0])
+        );
+        mb.fitBounds(bounds, { padding: 60 });
+      }
+      addLog('Route displayed');
+      closeSheet();
+    } catch (e) {
+      addLog('Error fetching route: ' + (e?.message || e));
+    }
+  }
+const userLat = Array.isArray(position) ? position[0] : null;
+const userLon = Array.isArray(position) ? position[1] : null;
+
   return (
     
     <div style={{ height: "100vh", width: "100%", position: "relative" }}>
@@ -1063,56 +1119,10 @@ function App() {
                     // Defensive: sometimes data is [lat,lon], sometimes [lon,lat]
                     // Ensure latitude is between -90 and 90, longitude between -180 and 180
                     const [destLat, destLon] = loc.googleMapsLocation.split(',').map(Number);
-                   
-                    if (!MAPBOX_TOKEN) {
-                      addLog('Mapbox token missing, cannot show route');
-                      return;
-                    }
-                    // Always use lon,lat order for Mapbox
-                    const url = `https://api.mapbox.com/directions/v5/mapbox/walking/${userLon},${userLat};${destLon},${destLat}?geometries=geojson&access_token=${MAPBOX_TOKEN}`;
-                    console.log( 'Fetching route from', userLat, userLon, 'to', destLat, destLon);
-                    try {
-                      const res = await fetch(url);
-                      const data = await res.json();
-                      if (!data.routes || !data.routes[0]) {
-                        addLog('No route found');
-                        return;
-                      }
-                      const routeGeo = data.routes[0].geometry;
-                      // Add or update route on map
-                      const wrapper = mapRef.current;
-                      if (!wrapper || wrapper.type !== 'mapbox') return;
-                      const mb = wrapper.instance;
-                      // Remove previous route if exists
-                      if (mb.getLayer('route-line')) {
-                        mb.removeLayer('route-line');
-                      }
-                      if (mb.getSource('route')) {
-                        mb.removeSource('route');
-                      }
-                      mb.addSource('route', { type: 'geojson', data: { type: 'Feature', geometry: routeGeo } });
-                      mb.addLayer({
-                        id: 'route-line',
-                        type: 'line',
-                        source: 'route',
-                        layout: { 'line-join': 'round', 'line-cap': 'round' },
-                        paint: { 'line-color': '#3b9ddd', 'line-width': 6, 'line-opacity': 0.85 }
-                      });
-                      // Optionally fit bounds to route
-                      if (mb.fitBounds && routeGeo && routeGeo.coordinates) {
-                        const coords = routeGeo.coordinates;
-                        const bounds = coords.reduce(
-                          (b, c) => b.extend(c),
-                          new mapboxgl.LngLatBounds(coords[0], coords[0])
-                        );
-                        mb.fitBounds(bounds, { padding: 60 });
-                      }
-                      addLog('Route displayed');
-                      mainQueue.dequeue();
-                      setQueueVersion(v => v + 1);
-                    } catch (e) {
-                      addLog('Error fetching route: ' + (e?.message || e));
-                    }
+                    await handleShowRoute(userLat, userLon, destLat, destLon);
+                    mainQueue.dequeue();
+                    setQueueVersion(v => v + 1);
+                    
                   }}
                 >
                   ✓
@@ -1152,7 +1162,8 @@ function App() {
             }}
           >
             
-            {locationsClose.map(location => (
+            {
+            locationsClose.map(location => (
               <LocationDetailsCard
                 key={location.id}
                 title={location.title}
@@ -1166,6 +1177,7 @@ function App() {
                 openingHours={location.openingHours}
                 reviews={location.reviews}
                 distance={location.distance}
+                onRouteClick={() => handleShowRoute(userLat, userLon, location.latitude, location.longitude)}
               />
             ))}
 
@@ -1183,6 +1195,7 @@ function App() {
                 { author: "Matei", rating: 4, text: "Interesting historic fountain with local significance. Worth a quick stop." },
                 { author: "Nadia", rating: 3, text: "Small but historic landmark. Good to see while exploring the area." }
               ]}
+              onRouteClick={() => handleShowRoute(userLat, userLon,44.3160138 , 23.7816587)}
             />
             <LocationDetailsCard
               title="Madona Dudu Church"
