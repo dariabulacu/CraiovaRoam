@@ -2,6 +2,8 @@ import React, { useEffect, useState, useRef } from "react";
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import navigationIcon from './assets/Navigation-04.svg';
+import CategorySelector from './components/CategorySelector';
+import { resetCategoryPrefs, saveCategoryPrefs } from './utils/categoryPrefs';
 
 // (Leaflet removed) Mapbox GL will be used instead when a token is provided.
 
@@ -37,6 +39,46 @@ function sendLocationInfoToServer(locationData) {
 }
 
 function App() {
+  // Category selection state
+  const [showCategorySelector, setShowCategorySelector] = useState(true);
+  const [selectedCategories, setSelectedCategories] = useState([]);
+
+  // Reset category preferences on each load
+  useEffect(() => {
+    resetCategoryPrefs();
+  }, []);
+
+  const handleCategorySelection = (categories) => {
+    setSelectedCategories(categories);
+    saveCategoryPrefs(categories);
+    setShowCategorySelector(false);
+    console.log('User selected categories:', categories);
+
+    // Send only preferences (categories) to backend
+    fetch('/api/preferences', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ categories })
+    })
+      .then((r) => r.json())
+      .then((resp) => {
+        console.log('Posted preferences:', resp);
+        
+        // Now get AI recommendations
+        console.log('🤖 Requesting AI recommendations...');
+        return fetch('/api/recommendations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ categories, count: 8 })
+        });
+      })
+      .then((r) => r.json())
+      .then((recommendations) => {
+        console.log('✅ Received AI recommendations:', recommendations);
+      })
+      .catch((e) => console.error('Failed to get recommendations:', e));
+  };
+
   // --- Marker lifecycle logs state ---
   const [markerLogs, setMarkerLogs] = React.useState([]);
   // Helper to add a log
@@ -834,6 +876,11 @@ function App() {
     
     <div style={{ height: "100vh", width: "100%", position: "relative" }}>
 
+      {/* Category Selector Overlay */}
+      {showCategorySelector && (
+        <CategorySelector onComplete={handleCategorySelection} />
+      )}
+
       
     {/* Map or waiting message */}
       {/* Map or waiting message */}
@@ -890,80 +937,13 @@ function App() {
         <div style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', width: 44, height: 6, borderRadius: 6, background: 'rgba(0,0,0,0.12)', cursor: 'grab' }} onClick={toggleSheet} />
 
         {/* Left: status and permissions */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 140 }}>
-          <div style={{ width: 12, height: 12, borderRadius: 6, background: status === 'success' ? '#33c37d' : status === 'requesting' ? '#f5a623' : '#ccc' }} />
-          <div style={{ fontWeight: 700 }}>{status}</div>
-          <div style={{ color: '#666', fontSize: 12 }}>/</div>
-          <div style={{ color: '#444', fontSize: 13 }}>Perm: {renderPermission()}</div>
-        </div>
-
-        {/* Center: compass/heading and accuracy */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, justifyContent: 'center' }}>
-          <div style={{ width: 44, height: 44, borderRadius: 10, background: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(0,0,0,0.06)', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }} aria-hidden>
-            <div style={{ transform: `rotate(${heading ?? 0}deg)`, transition: 'transform 220ms linear' }}>
-              <svg width='34' height='34' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'>
-                <circle cx='12' cy='12' r='10' fill='#fff' stroke='#e6e6e6' />
-                <path d='M12 4 L14 12 L12 10 L10 12 Z' fill='#007aff' />
-                <path d='M12 20 L14 12 L12 14 L10 12 Z' fill='#cfd8e6' />
-              </svg>
-            </div>
-          </div>
-          <div style={{ textAlign: 'left' }}>
-            <div style={{ fontSize: 13, fontWeight: 700 }}>{heading == null ? '—' : `${Math.round(heading)}°`}</div>
-            <div style={{ fontSize: 12, color: '#666' }}>Acc: {accuracy ? `${Math.round(accuracy)} m` : 'n/a'}</div>
-          </div>
-        </div>
-
-        {/* Right: controls (compact) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: sheetOpen ? 'wrap' : 'nowrap', justifyContent: 'flex-end' }}>
-          {/* compact Follow */}
-          <button
-            onClick={toggleFollowing}
-            style={{
-              padding: sheetOpen ? '12px 16px' : '10px 14px',
-              borderRadius: 10,
-              background: following ? '#007aff' : '#fff',
-              color: following ? '#fff' : '#222',
-              border: following ? 'none' : '1px solid #e6e6e6',
-              fontWeight: 700,
-              width: sheetOpen ? 140 : 'auto',
-              boxShadow: sheetOpen ? '0 6px 18px rgba(0,0,0,0.06)' : 'none'
-            }}
-          >{following ? 'Following' : 'Follow'}</button>
-
-          <button
-            onClick={() => { showUserIndicator({ recenter: true }); recenter(); }}
-            style={{ padding: sheetOpen ? '12px 16px' : '10px 14px', borderRadius: 10, background: '#fff', border: '1px solid #e6e6e6', fontWeight: 700, width: sheetOpen ? 120 : 'auto', boxShadow: sheetOpen ? '0 6px 18px rgba(0,0,0,0.06)' : 'none' }}
-          >Recenter</button>
-
-          <button
-            onClick={() => showUserIndicator({ recenter: true })}
-            style={{ padding: sheetOpen ? '12px 12px' : '10px 12px', borderRadius: 10, background: '#fff', border: '1px solid #e6e6e6', width: sheetOpen ? 100 : 'auto', boxShadow: sheetOpen ? '0 6px 18px rgba(0,0,0,0.06)' : 'none' }}
-          >Locate</button>
-        </div>
+        
+       
 
         {/* Expanded sheet content when open: larger, well-spaced buttons */}
         {sheetOpen && (
           <div style={{ position: 'absolute', left: 12, right: 12, top: 72, bottom: 12, overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <button
-              onClick={toggleFollowing}
-              style={{ padding: '14px 16px', borderRadius: 12, background: following ? '#007aff' : '#fff', color: following ? '#fff' : '#222', border: following ? 'none' : '1px solid #e6e6e6', fontWeight: 800, width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.08)' }}
-            >{following ? 'Following' : 'Enable Follow'}</button>
-
-            <button
-              onClick={() => { showUserIndicator({ recenter: true }); recenter(); }}
-              style={{ padding: '14px 16px', borderRadius: 12, background: '#fff', color: '#222', border: '1px solid #e6e6e6', fontWeight: 800, width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.06)' }}
-            >Recenter on me</button>
-
-            <button
-              onClick={() => showUserIndicator({ recenter: true })}
-              style={{ padding: '14px 16px', borderRadius: 12, background: '#fff', color: '#222', border: '1px solid #e6e6e6', fontWeight: 800, width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.06)' }}
-            >Locate</button>
-
-            <button
-              onClick={() => { addLog('Opened extra menu item'); }}
-              style={{ padding: '14px 16px', borderRadius: 12, background: '#fff', color: '#222', border: '1px solid #e6e6e6', fontWeight: 800, width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.06)' }}
-            >More</button>
+            
           </div>
         )}
       </div>
