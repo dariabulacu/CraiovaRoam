@@ -21,22 +21,26 @@ function friendlyGeolocationError(err) {
   }
 }
 
-function sendLocationInfoToServer(locationData) {
-  fetch('/api/location', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(locationData)
-  })
-  .then(response => response.json())
-  .then(data => {
-    console.log('Location info sent successfully:', data);
-  })
-  .catch((error) => {
-    console.error('Error sending location info:', error);
-  });
+function addDistancesToLocations(userLat, userLon, locationsClose) {
+  function haversineDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371000; // Earth radius in meters
+    const toRad = deg => deg * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+              Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+  }
+
+  return locationsClose.map(loc => ({
+    ...loc,
+    distance: haversineDistance(userLat, userLon, loc.latitude, loc.longitude)
+  }));
 }
+
+
 
 function App() {
   // --- Marker lifecycle logs state ---
@@ -68,6 +72,31 @@ function App() {
   const headingSamplesRef = useRef([]); // for smoothing compass data
   const lastDisplayedHeadingRef = useRef(null); // last heading shown in UI (for 10° threshold)
 
+  const [locationsClose, setLocationsClose] = React.useState([]);
+
+  function sendLocationInfoToServer(locationData) {
+  fetch('/api/location', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(locationData)
+  })
+  .then(response => response.json())
+  .then(data => {
+    console.log('Location info sent successfully:', data);
+    if (data.success && Array.isArray(data.data)) {
+      setLocationsClose(data.data);
+      
+    }
+  })
+  .catch((error) => {
+    console.error('Error sending location info:', error);
+  });
+}
+
+
+  
   const addLog = (msg) => {
     const time = new Date().toLocaleTimeString();
     setLogs((prev) => {
@@ -363,6 +392,8 @@ function App() {
     const c = 2 * Math.atan2(Math.sqrt(sinDLat * sinDLat + Math.cos(rLat1) * Math.cos(rLat2) * sinDLon * sinDLon), Math.sqrt(1 - (sinDLat * sinDLat + Math.cos(rLat1) * Math.cos(rLat2) * sinDLon * sinDLon)));
     return R * c;
   };
+
+  
 
   // Detect if lat/lon are swapped by comparing distances
   const correctPossibleSwap = (newLatLon) => {
@@ -933,6 +964,24 @@ function App() {
               boxSizing: 'border-box'
             }}
           >
+            
+            {locationsClose.map(location => (
+              <LocationDetailsCard
+                key={location.id}
+                title={location.title}
+                category={location.category}
+                miniDescription={location.miniDescription}
+                fullDescription={location.fullDescription}
+                visitingTime={location.visitingTime}
+                cost={location.cost}
+                googleMapsUrl={location.googleMapsUrl}
+                address={location.address}
+                openingHours={location.openingHours}
+                reviews={location.reviews}
+                distance={location.distance}
+              />
+            ))}
+
             <LocationDetailsCard
               title="Fantana Purcarului"
               category="Landmarks & Monuments"

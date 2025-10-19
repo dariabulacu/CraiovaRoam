@@ -682,7 +682,24 @@
         { "author": "Marius", "rating": 4, "text": "Good selection and prices. Parking is easy and the store is clean." },
         { "author": "Alina", "rating": 5, "text": "Great for weekly shopping. Lots of choices and friendly staff." }
       ]
-    }
+    },
+      {
+        "id": 42,
+        "title": "Pizza Peters",
+        "category": "Restaurants",
+        "miniDescription": "Popular pizzeria in Craiova known for wood-fired pizzas and cozy atmosphere",
+        "fullDescription": "Pizza Peters is a favorite spot for pizza lovers in Craiova, offering a wide selection of wood-fired pizzas made with fresh ingredients and authentic Italian recipes. The restaurant features a cozy, family-friendly atmosphere with both indoor and outdoor seating. In addition to classic pizzas, the menu includes pasta dishes, salads, and desserts. Pizza Peters is praised for its friendly staff, quick service, and generous portions. It's a great place for casual dining, family gatherings, or a night out with friends.",
+        "visitingTime": "45-90 minutes",
+        "cost": "30-60 Lei per person (approx. €6-12)",
+        "googleMapsLocation": "44.3298135, 23.7754887",
+        "googleMapsUrl": "https://maps.app.goo.gl/8QwPetersPizzaCraiova",
+        "address": "Strada Alexandru Ioan Cuza 15, Craiova, Romania",
+        "openingHours": "Daily: 11:00-23:00",
+        "reviews": [
+          { "author": "Andrei", "rating": 5, "text": "Best pizza in town! The crust is perfect and the toppings are fresh." },
+          { "author": "Ioana", "rating": 4, "text": "Cozy place, friendly staff, and delicious pizza. Highly recommend!" }
+        ]
+      }
   ],
   "metadata": {
     "totalLocations": 40,

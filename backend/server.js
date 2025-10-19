@@ -99,10 +99,10 @@ app.post('/api/location', (req, res) => {
       }
 
       // Use locationsParsedArray from above
-      for (const loc of locationsParsedArray) {
-        const dist = haversineDistance(latitude, longitude, loc.latitude, loc.longitude);
-        if (dist < maxDist) {
-          acceptedLocations.push(loc);
+      for (let loc of locationsParsedArray) {
+        let distance = haversineDistance(latitude, longitude, loc.latitude, loc.longitude);
+        if (distance < maxDist) {
+          acceptedLocations.push({ ...loc, distance });
         }
       }
 
@@ -113,7 +113,13 @@ app.post('/api/location', (req, res) => {
       let acceptedLocationsDetailed = [];
       if (attractions) {
         for (const acceptedLoc of acceptedLocations) {
-          const fullLoc = attractions.find(item => item.id === acceptedLoc.id);
+          let fullLoc = attractions.find(item => item.id === acceptedLoc.id);
+          // insert acceptedLoc.distance into fullLoc
+          let d = acceptedLoc.distance;
+          // round d so i can show meters
+          d = Math.round(d);
+          d = d + " m"
+          fullLoc.distance = d;
           acceptedLocationsDetailed.push(fullLoc);
         }
       }
