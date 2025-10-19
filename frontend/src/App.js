@@ -1050,7 +1050,71 @@ function App() {
                 distance={mainQueue.peek().distance}
               />
               <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginLeft: 16 }}>
-                <button style={{ background: '#2ecc40', color: 'white', border: 'none', borderRadius: '50%', width: 36, height: 36, fontSize: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <button
+                  style={{ background: '#2ecc40', color: 'white', border: 'none', borderRadius: '50%', width: 36, height: 36, fontSize: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  onClick={async () => {
+                    // Show route from user position to location
+                    if (!position || !mainQueue.peek()) return;
+                    // Mapbox expects [longitude,latitude] for both points
+                    const userLat = Array.isArray(position) ? position[0] : null;
+                    const userLon = Array.isArray(position) ? position[1] : null;
+                    const loc = mainQueue.peek();
+                    
+                    // Defensive: sometimes data is [lat,lon], sometimes [lon,lat]
+                    // Ensure latitude is between -90 and 90, longitude between -180 and 180
+                    const [destLat, destLon] = loc.googleMapsLocation.split(',').map(Number);
+                   
+                    if (!MAPBOX_TOKEN) {
+                      addLog('Mapbox token missing, cannot show route');
+                      return;
+                    }
+                    // Always use lon,lat order for Mapbox
+                    const url = `https://api.mapbox.com/directions/v5/mapbox/walking/${userLon},${userLat};${destLon},${destLat}?geometries=geojson&access_token=${MAPBOX_TOKEN}`;
+                    console.log( 'Fetching route from', userLat, userLon, 'to', destLat, destLon);
+                    try {
+                      const res = await fetch(url);
+                      const data = await res.json();
+                      if (!data.routes || !data.routes[0]) {
+                        addLog('No route found');
+                        return;
+                      }
+                      const routeGeo = data.routes[0].geometry;
+                      // Add or update route on map
+                      const wrapper = mapRef.current;
+                      if (!wrapper || wrapper.type !== 'mapbox') return;
+                      const mb = wrapper.instance;
+                      // Remove previous route if exists
+                      if (mb.getLayer('route-line')) {
+                        mb.removeLayer('route-line');
+                      }
+                      if (mb.getSource('route')) {
+                        mb.removeSource('route');
+                      }
+                      mb.addSource('route', { type: 'geojson', data: { type: 'Feature', geometry: routeGeo } });
+                      mb.addLayer({
+                        id: 'route-line',
+                        type: 'line',
+                        source: 'route',
+                        layout: { 'line-join': 'round', 'line-cap': 'round' },
+                        paint: { 'line-color': '#3b9ddd', 'line-width': 6, 'line-opacity': 0.85 }
+                      });
+                      // Optionally fit bounds to route
+                      if (mb.fitBounds && routeGeo && routeGeo.coordinates) {
+                        const coords = routeGeo.coordinates;
+                        const bounds = coords.reduce(
+                          (b, c) => b.extend(c),
+                          new mapboxgl.LngLatBounds(coords[0], coords[0])
+                        );
+                        mb.fitBounds(bounds, { padding: 60 });
+                      }
+                      addLog('Route displayed');
+                      mainQueue.dequeue();
+                      setQueueVersion(v => v + 1);
+                    } catch (e) {
+                      addLog('Error fetching route: ' + (e?.message || e));
+                    }
+                  }}
+                >
                   ✓
                 </button>
                 <button
