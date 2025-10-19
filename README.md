@@ -37,7 +37,7 @@ We want a local guide that’s always available, offering accurate information a
 ## Vision and gameplay loop
 
 - Explore: Walk around the city using an interactive map with cultural points of interest (POIs).
-- Discover: Enter a geofenced perimeter; get a pop-up with rich info (text, images, audio, AR optional)..
+- Discover: Enter a geofenced perimeter; get a pop-up with rich info (text, images, audio, AR optional).
 
 
 [Back to top ↑](#craiovaroam)
@@ -56,18 +56,118 @@ We want a local guide that’s always available, offering accurate information a
 - Map and navigation
   - Interactive map with clustering and filters (era, type, difficulty, distance)
   - “Nearby” view and “compass” direction to closest monument
-- Progression and gamification
-  - Points per visit, streaks, badges, and leaderboards (optional)
-  - Themed quests/routes with rewards
-- Offline-first
-  - Cache monument data and images; limited “offline map” support for central area
-- Multilingual
-  - RO/EN at minimum; easy to add new languages
-- Accessibility and safety
-  - VoiceOver/TalkBack support, high-contrast mode, dyslexia-friendly font option
-  - Clear privacy controls and a location “kill switch”
 
 ---
 
 [Back to top ↑](#craiovaroam)
+
+
+## Tech stack
+
+- Frontend
+  - React (Create React App, react-scripts 5)
+  - Mapbox GL JS 3.x for map rendering and routing overlay
+  - Local/session storage for category preferences and UX state
+- Backend
+  - Node.js + Express
+  - MongoDB with Mongoose
+  - CORS, dotenv, and OpenAI SDK (optional)
+- Data
+  - `frontend/locations.json` and `frontend/public/locations.json`
+  - Scripts to parse and seed MongoDB collections from the locations file
+
+---
+
+## Quick start (Windows PowerShell)
+
+Open two terminals—one for backend, one for frontend.
+
+1) Install deps
+
+```powershell
+# Backend
+cd "backend"; npm install
+
+# Frontend (in a new terminal)
+cd "frontend"; npm install
+```
+
+2) Configure environment
+
+- Backend file: `backend/.env`
+
+```dotenv
+# Must match the frontend proxy (see frontend/package.json)
+PORT=6000
+
+# Replace with your MongoDB connection string
+MONGODB_URI=mongodb+srv://<user>:<pass>@<cluster>/<db>?retryWrites=true&w=majority
+
+# Optional (only if you use AI endpoints)
+OPENAI_API_KEY=sk-...
+OPENAI_MODEL=gpt-4o-mini
+```
+
+- Frontend Mapbox token: create `frontend/.env` (or provide via window.__env)
+
+```dotenv
+REACT_APP_MAPBOX_TOKEN=pk.YourPublicMapboxToken
+```
+
+3) Run apps
+
+```powershell
+# Backend
+cd "backend"; npm start
+
+# Frontend (in another terminal)
+cd "frontend"; npm start
+```
+
+Frontend: http://localhost:3000
+
+Backend:  http://localhost:6000 (proxy target)
+
+---
+
+
+
+## Frontend behavior at a glance
+
+- Geolocation permission prompt; smooth compass-based rotation
+- Bottom sheet shows next nearby suggestion; Accept (✓) draws a walking route to destination
+- CategorySelector modal saves preferences in storage and posts to `/api/preferences`
+- Mapbox layers render POIs and dynamic route overlays
+
+---
+
+## Scripts
+
+Backend
+
+```json
+{
+  "start": "node server.js",
+  "dev": "nodemon server.js",
+  "seed:attractions": "node ./scripts/seedAttractions.js"
+}
+```
+
+Frontend
+
+```json
+{
+  "start": "react-scripts start",
+  "build": "react-scripts build",
+  "test": "react-scripts test",
+  "eject": "react-scripts eject"
+}
+```
+
+---
+
+## Notes
+
+- Do not commit `.env` files. Use `.env.example` if you need to share defaults.
+- Keep frontend proxy and backend `PORT` aligned (default: 6000) for local dev.
 
