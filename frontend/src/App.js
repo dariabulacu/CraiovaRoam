@@ -155,7 +155,7 @@ function App() {
     };
     const jsonString = JSON.stringify(payload);
     
-  fetch('/api/location', {
+  fetch('https://f9e43f51c75a.ngrok-free.app/api/location', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
