@@ -1,9 +1,11 @@
+import LocationCard from './components/LocationCard';
+import LocationDetailsCard from './components/LocationDetailsCard';
 import React, { useEffect, useState, useRef } from "react";
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import navigationIcon from './assets/Navigation-04.svg';
-import CategorySelector from './CategorySelector';
-import locationsData from './locations.json';
+import CategorySelector from './components/CategorySelector';
+import { resetCategoryPrefs, saveCategoryPrefs } from './utils/categoryPrefs';
 
 // (Leaflet removed) Mapbox GL will be used instead when a token is provided.
 
@@ -21,24 +23,68 @@ function friendlyGeolocationError(err) {
   }
 }
 
-function sendLocationInfoToServer(locationData) {
-  fetch('/api/location', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(locationData)
-  })
-  .then(response => response.json())
-  .then(data => {
-    console.log('Location info sent successfully:', data);
-  })
-  .catch((error) => {
-    console.error('Error sending location info:', error);
-  });
+function addDistancesToLocations(userLat, userLon, locationsClose) {
+  function haversineDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371000; // Earth radius in meters
+    const toRad = deg => deg * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+              Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+  }
+
+  return locationsClose.map(loc => ({
+    ...loc,
+    distance: haversineDistance(userLat, userLon, loc.latitude, loc.longitude)
+  }));
 }
 
+
+
 function App() {
+  // Category selection state
+  const [showCategorySelector, setShowCategorySelector] = useState(true);
+  const [selectedCategories, setSelectedCategories] = useState([]);
+
+  // Reset category preferences on each load
+  useEffect(() => {
+    resetCategoryPrefs();
+  }, []);
+
+  const handleCategorySelection = (categories) => {
+    setSelectedCategories(categories);
+    saveCategoryPrefs(categories);
+    setShowCategorySelector(false);
+    console.log('User selected categories:', categories);
+
+    // Send only preferences (categories) to backend
+    fetch('/api/preferences', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ categories })
+    })
+      .then((r) => r.json())
+      .then((resp) => {
+        console.log('Posted preferences:', resp);
+        
+        // Now get AI recommendations
+        console.log('🤖 Requesting AI recommendations...');
+        return fetch('/api/recommendations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ categories, count: 8 })
+        });
+      })
+      .then((r) => r.json())
+      .then((recommendations) => {
+        console.log('✅ Received AI recommendations:', recommendations);
+      })
+      .catch((e) => console.error('Failed to get recommendations:', e));
+  };
+
   // --- Marker lifecycle logs state ---
   const [markerLogs, setMarkerLogs] = React.useState([]);
   // Helper to add a log
@@ -68,94 +114,37 @@ function App() {
   const headingSamplesRef = useRef([]); // for smoothing compass data
   const lastDisplayedHeadingRef = useRef(null); // last heading shown in UI (for 10° threshold)
 
-  // --- Category and location state ---
-  const [showCategorySelector, setShowCategorySelector] = useState(false);
-  const [favoriteCategories, setFavoriteCategories] = useState([]);
-  const [locations, setLocations] = useState([]);
-  const [visibleLocations, setVisibleLocations] = useState([]);
-  const [allCategories, setAllCategories] = useState([]);
+  const [locationsClose, setLocationsClose] = React.useState([]);
 
+  function sendLocationInfoToServer(locationData) {
+  fetch('/api/location', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(locationData)
+  })
+  .then(response => response.json())
+  .then(data => {
+    console.log('Location info sent successfully:', data);
+    if (data.success && Array.isArray(data.data)) {
+      setLocationsClose(data.data);
+      
+    }
+  })
+  .catch((error) => {
+    console.error('Error sending location info:', error);
+  });
+}
+
+
+  
   const addLog = (msg) => {
     const time = new Date().toLocaleTimeString();
     setLogs((prev) => {
       const next = [`[${time}] ${msg}`, ...prev];
       return next.slice(0, 12); // keep last 12 entries
     });
-  };
-
-  // Category icons and colors
-  const categoryIcons = {
-    'Parks & Nature': '🌳',
-    'Museums & Art': '🎨',
-    'Religious Sites': '⛪',
-    'Sports & Recreation': '⚽',
-    'Shopping': '🛍️',
-    'Restaurants': '🍽️',
-    'Landmarks & Monuments': '🏛️',
-    'Cultural Venues': '🎭',
-    'Historic Districts': '🏰',
-    'Historic Sites': '📜'
-  };
-
-  const categoryColors = {
-    'Parks & Nature': '#4CAF50',
-    'Museums & Art': '#9C27B0',
-    'Religious Sites': '#FF9800',
-    'Sports & Recreation': '#2196F3',
-    'Shopping': '#E91E63',
-    'Restaurants': '#F44336',
-    'Landmarks & Monuments': '#795548',
-    'Cultural Venues': '#673AB7',
-    'Historic Districts': '#607D8B',
-    'Historic Sites': '#FF5722'
-  };
-
-  // Filter locations by favorite categories and assign priority
-  const filterLocationsByCategories = (allLocs, favCats) => {
-    if (!favCats || favCats.length === 0) return [];
-    
-    return allLocs
-      .filter(loc => favCats.includes(loc.category))
-      .map(loc => ({
-        ...loc,
-        priority: favCats.indexOf(loc.category) + 1
-      }))
-      .sort((a, b) => a.priority - b.priority);
-  };
-
-  // Load locations and check localStorage on mount
-  useEffect(() => {
-    const locs = locationsData.craiova_attractions || [];
-    setLocations(locs);
-
-    const cats = [...new Set(locs.map(loc => loc.category))];
-    setAllCategories(cats);
-
-    try {
-      const completed = localStorage.getItem('categorySelectionCompleted');
-      const savedCategories = localStorage.getItem('userFavoriteCategories');
-
-      if (completed === 'true' && savedCategories) {
-        const cats = JSON.parse(savedCategories);
-        setFavoriteCategories(cats);
-        const filtered = filterLocationsByCategories(locs, cats);
-        setVisibleLocations(filtered);
-      } else {
-        setShowCategorySelector(true);
-      }
-    } catch (e) {
-      console.error('Error loading from localStorage:', e);
-      setShowCategorySelector(true);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Handle category selection complete
-  const handleCategorySelectionComplete = (selectedCategories) => {
-    setShowCategorySelector(false);
-    setFavoriteCategories(selectedCategories);
-    const filtered = filterLocationsByCategories(locations, selectedCategories);
-    setVisibleLocations(filtered);
   };
 
   // Query permissions API for 'geolocation' if available
@@ -445,6 +434,8 @@ function App() {
     const c = 2 * Math.atan2(Math.sqrt(sinDLat * sinDLat + Math.cos(rLat1) * Math.cos(rLat2) * sinDLon * sinDLon), Math.sqrt(1 - (sinDLat * sinDLat + Math.cos(rLat1) * Math.cos(rLat2) * sinDLon * sinDLon)));
     return R * c;
   };
+
+  
 
   // Detect if lat/lon are swapped by comparing distances
   const correctPossibleSwap = (newLatLon) => {
@@ -778,76 +769,6 @@ function App() {
           'icon-rotation-alignment': 'map'
         }
       });
-
-      // Add locations source and layers for favorite category markers
-      mb.addSource('locations', {
-        type: 'geojson',
-        data: {
-          type: 'FeatureCollection',
-          features: []
-        }
-      });
-
-      // Base circle layer with category colors
-      mb.addLayer({
-        id: 'locations-base',
-        type: 'circle',
-        source: 'locations',
-        paint: {
-          'circle-radius': [
-            'interpolate', ['linear'], ['get', 'priority'],
-            1, 16,
-            5, 12,
-            10, 10
-          ],
-          'circle-color': ['get', 'color'],
-          'circle-stroke-width': 3,
-          'circle-stroke-color': '#ffffff',
-          'circle-opacity': 0.9
-        }
-      });
-
-      // Emoji symbol layer
-      mb.addLayer({
-        id: 'locations-emoji',
-        type: 'symbol',
-        source: 'locations',
-        layout: {
-          'text-field': ['get', 'emoji'],
-          'text-size': 18,
-          'text-allow-overlap': true,
-          'text-ignore-placement': true
-        }
-      });
-
-      // Click handler for location markers - show popup with miniDescription
-      mb.on('click', 'locations-base', (e) => {
-        if (!e.features || e.features.length === 0) return;
-        
-        const feature = e.features[0];
-        const props = feature.properties;
-        const coords = feature.geometry.coordinates.slice();
-
-        new mapboxgl.Popup()
-          .setLngLat(coords)
-          .setHTML(`
-            <div style="padding: 8px; font-family: system-ui;">
-              <h3 style="margin: 0 0 6px 0; font-size: 16px; color: #333;">${props.title}</h3>
-              <p style="margin: 0 0 6px 0; font-size: 12px; color: #666; font-weight: 600;">${props.category}</p>
-              <p style="margin: 0; font-size: 13px; color: #444; line-height: 1.4;">${props.miniDescription}</p>
-            </div>
-          `)
-          .addTo(mb);
-      });
-
-      // Change cursor on hover
-      mb.on('mouseenter', 'locations-base', () => {
-        mb.getCanvas().style.cursor = 'pointer';
-      });
-      mb.on('mouseleave', 'locations-base', () => {
-        mb.getCanvas().style.cursor = '';
-      });
-
       // If we already have a position when the map loads, update the indicator and center
       try {
         if (position) {
@@ -896,68 +817,6 @@ function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position, accuracy]);
-
-  // Update location markers when visibleLocations changes
-  useEffect(() => {
-    if (!MAPBOX_TOKEN) return;
-    const wrapper = mapRef.current;
-    if (!wrapper || wrapper.type !== 'mapbox') return;
-    const mb = wrapper.instance;
-
-    const src = mb.getSource('locations');
-    if (!src) return;
-
-    const features = visibleLocations.map(loc => {
-      const [lat, lng] = loc.googleMapsLocation;
-      return {
-        type: 'Feature',
-        geometry: {
-          type: 'Point',
-          coordinates: [lng, lat]
-        },
-        properties: {
-          id: loc.id,
-          title: loc.title,
-          category: loc.category,
-          miniDescription: loc.miniDescription,
-          priority: loc.priority || 999,
-          color: categoryColors[loc.category] || '#999',
-          emoji: categoryIcons[loc.category] || '📍'
-        }
-      };
-    });
-
-    try {
-      src.setData({
-        type: 'FeatureCollection',
-        features
-      });
-
-      // Auto-fit bounds to show all markers after selection
-      if (features.length > 0) {
-        const bounds = new mapboxgl.LngLatBounds();
-        features.forEach(f => bounds.extend(f.geometry.coordinates));
-        
-        if (position) {
-          bounds.extend(toLngLat(position));
-        }
-
-        setTimeout(() => {
-          try {
-            mb.fitBounds(bounds, {
-              padding: { top: 80, bottom: 220, left: 60, right: 60 },
-              maxZoom: 15,
-              duration: 1000
-            });
-          } catch (e) {}
-        }, 500);
-      }
-    } catch (e) {
-      console.error('Error updating location markers:', e);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visibleLocations, MAPBOX_TOKEN]);
-
   // Bottom sheet state and drag handlers
   const COLLAPSED_HEIGHT_PX = 84; // when sheet is collapsed
   const EXPANDED_VH = 70; // percent of viewport the sheet should cover when open
@@ -1046,17 +905,26 @@ function App() {
     };
   }, [isDragging, onDragMove, onDragEnd]);
 
+  useEffect(() => {
+        if (sheetOpen) {
+          document.body.style.overflow = 'hidden';
+        } else {
+          document.body.style.overflow = '';
+        }
+        return () => {
+          document.body.style.overflow = '';
+        };
+      }, [sheetOpen]);
+
   return (
     
     <div style={{ height: "100vh", width: "100%", position: "relative" }}>
 
-      {/* Category Selector Modal */}
+      {/* Category Selector Overlay */}
       {showCategorySelector && (
-        <CategorySelector
-          onComplete={handleCategorySelectionComplete}
-          categories={allCategories}
-        />
+        <CategorySelector onComplete={handleCategorySelection} />
       )}
+
       
     {/* Map or waiting message */}
       {/* Map or waiting message */}
@@ -1085,112 +953,112 @@ function App() {
         onTouchEnd={(e) => onDragEnd(e.changedTouches[0].clientY)}
         onMouseDown={(e) => onDragStart(e.clientY)}
         style={{
-          position: 'fixed',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          bottom: 0,
-          width: '100%',
-          maxWidth: 760,
-          height: sheetHeight,
-          background: 'linear-gradient(180deg, rgba(255,255,255,0.98), rgba(250,250,250,0.98))',
-          border: '1px solid rgba(0,0,0,0.06)',
-          // make the top corners more rounded when open or collapsed
-          borderRadius: sheetOpen ? '50px 50px 0 0' : '40px 40px 0 0',
-          padding: 12,
-          boxShadow: '0 16px 40px rgba(0,0,0,0.18)',
-          fontFamily: 'system-ui,Segoe UI,Roboto,Helvetica,Arial',
-          fontSize: 14,
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          transition: isDragging ? 'none' : 'height 260ms ease, border-radius 260ms ease, bottom 260ms ease',
-          overflow: 'hidden',
-          touchAction: 'none',
+       position: 'fixed',
+       left: '50%',
+       transform: 'translateX(-50%)',
+       bottom: 0,
+       width: '100%',
+       maxWidth: 760,
+       height: sheetHeight,
+       maxHeight: '100vh',
+       minHeight: 0,
+       background: 'rgba(250,250,250,0.98)',
+       border: '1px solid rgba(0,0,0,0.06)',
+       borderRadius: sheetOpen ? '50px 50px 0 0' : '40px 40px 0 0',
+       padding: 12,
+       boxShadow: '0 16px 40px rgba(0,0,0,0.18)',
+       fontFamily: 'system-ui,Segoe UI,Roboto,Helvetica,Arial',
+       fontSize: 14,
+       zIndex: 9999,
+       display: 'flex',
+       flexDirection: 'column',
+       alignItems: 'center',
+       gap: 12,
+       transition: isDragging ? 'none' : 'height 260ms ease, border-radius 260ms ease, bottom 260ms ease',
+       overflow: 'hidden',
+       touchAction: 'none',
         }}
       >
+
+      
+
         {/* Drag handle */}
-        <div style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', width: 44, height: 6, borderRadius: 6, background: 'rgba(0,0,0,0.12)', cursor: 'grab' }} onClick={toggleSheet} />
+  <div style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', width: 44, height: 6, borderRadius: 6, background: 'rgba(0,0,0,0.12)', cursor: 'grab', pointerEvents: 'auto', zIndex: 2 }} onClick={toggleSheet} />
 
-        {/* Left: status and permissions */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 140 }}>
-          <div style={{ width: 12, height: 12, borderRadius: 6, background: status === 'success' ? '#33c37d' : status === 'requesting' ? '#f5a623' : '#ccc' }} />
-          <div style={{ fontWeight: 700 }}>{status}</div>
-          <div style={{ color: '#666', fontSize: 12 }}>/</div>
-          <div style={{ color: '#444', fontSize: 13 }}>Perm: {renderPermission()}</div>
-        </div>
-
-        {/* Center: compass/heading and accuracy */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, justifyContent: 'center' }}>
-          <div style={{ width: 44, height: 44, borderRadius: 10, background: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(0,0,0,0.06)', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }} aria-hidden>
-            <div style={{ transform: `rotate(${heading ?? 0}deg)`, transition: 'transform 220ms linear' }}>
-              <svg width='34' height='34' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'>
-                <circle cx='12' cy='12' r='10' fill='#fff' stroke='#e6e6e6' />
-                <path d='M12 4 L14 12 L12 10 L10 12 Z' fill='#007aff' />
-                <path d='M12 20 L14 12 L12 14 L10 12 Z' fill='#cfd8e6' />
-              </svg>
-            </div>
+        {!sheetOpen && (
+          <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
+            <LocationCard
+              title="Fantana Purcarului"
+              miniDescription="A historic fountain and local landmark in Craiova"
+              distance="350 m"
+            />
           </div>
-          <div style={{ textAlign: 'left' }}>
-            <div style={{ fontSize: 13, fontWeight: 700 }}>{heading == null ? '—' : `${Math.round(heading)}°`}</div>
-            <div style={{ fontSize: 12, color: '#666' }}>Acc: {accuracy ? `${Math.round(accuracy)} m` : 'n/a'}</div>
-          </div>
-        </div>
-
-        {/* Right: controls (compact) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: sheetOpen ? 'wrap' : 'nowrap', justifyContent: 'flex-end' }}>
-          {/* compact Follow */}
-          <button
-            onClick={toggleFollowing}
-            style={{
-              padding: sheetOpen ? '12px 16px' : '10px 14px',
-              borderRadius: 10,
-              background: following ? '#007aff' : '#fff',
-              color: following ? '#fff' : '#222',
-              border: following ? 'none' : '1px solid #e6e6e6',
-              fontWeight: 700,
-              width: sheetOpen ? 140 : 'auto',
-              boxShadow: sheetOpen ? '0 6px 18px rgba(0,0,0,0.06)' : 'none'
-            }}
-          >{following ? 'Following' : 'Follow'}</button>
-
-          <button
-            onClick={() => { showUserIndicator({ recenter: true }); recenter(); }}
-            style={{ padding: sheetOpen ? '12px 16px' : '10px 14px', borderRadius: 10, background: '#fff', border: '1px solid #e6e6e6', fontWeight: 700, width: sheetOpen ? 120 : 'auto', boxShadow: sheetOpen ? '0 6px 18px rgba(0,0,0,0.06)' : 'none' }}
-          >Recenter</button>
-
-          <button
-            onClick={() => showUserIndicator({ recenter: true })}
-            style={{ padding: sheetOpen ? '12px 12px' : '10px 12px', borderRadius: 10, background: '#fff', border: '1px solid #e6e6e6', width: sheetOpen ? 100 : 'auto', boxShadow: sheetOpen ? '0 6px 18px rgba(0,0,0,0.06)' : 'none' }}
-          >Locate</button>
-        </div>
+        )}
+        
+       
 
         {/* Expanded sheet content when open: larger, well-spaced buttons */}
-        {sheetOpen && (
-          <div style={{ position: 'absolute', left: 12, right: 12, top: 72, bottom: 12, overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <button
-              onClick={toggleFollowing}
-              style={{ padding: '14px 16px', borderRadius: 12, background: following ? '#007aff' : '#fff', color: following ? '#fff' : '#222', border: following ? 'none' : '1px solid #e6e6e6', fontWeight: 800, width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.08)' }}
-            >{following ? 'Following' : 'Enable Follow'}</button>
+       
+{sheetOpen && (
+          <div
+            style={{
+              width: '100%',
+              paddingTop: 60,
+              paddingBottom: 12,
+              overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              height: '100%',
+              boxSizing: 'border-box'
+            }}
+          >
+            
+            {locationsClose.map(location => (
+              <LocationDetailsCard
+                key={location.id}
+                title={location.title}
+                category={location.category}
+                miniDescription={location.miniDescription}
+                fullDescription={location.fullDescription}
+                visitingTime={location.visitingTime}
+                cost={location.cost}
+                googleMapsUrl={location.googleMapsUrl}
+                address={location.address}
+                openingHours={location.openingHours}
+                reviews={location.reviews}
+                distance={location.distance}
+              />
+            ))}
 
-            <button
-              onClick={() => { showUserIndicator({ recenter: true }); recenter(); }}
-              style={{ padding: '14px 16px', borderRadius: 12, background: '#fff', color: '#222', border: '1px solid #e6e6e6', fontWeight: 800, width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.06)' }}
-            >Recenter on me</button>
-
-            <button
-              onClick={() => showUserIndicator({ recenter: true })}
-              style={{ padding: '14px 16px', borderRadius: 12, background: '#fff', color: '#222', border: '1px solid #e6e6e6', fontWeight: 800, width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.06)' }}
-            >Locate</button>
-
-            <button
-              onClick={() => {
-                localStorage.removeItem('categorySelectionCompleted');
-                localStorage.removeItem('userFavoriteCategories');
-                window.location.reload();
-              }}
-              style={{ padding: '14px 16px', borderRadius: 12, background: '#ff6b6b', color: '#fff', border: 'none', fontWeight: 800, width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.06)' }}
-            >Reset Preferences</button>
+            <LocationDetailsCard
+              title="Fantana Purcarului"
+              category="Landmarks & Monuments"
+              miniDescription="A historic fountain and local landmark in Craiova"
+              fullDescription="Fantana Purcarului is a well-known fountain in Craiova, recognized for its historical significance and unique design. This historic fountain has served the community for generations and represents an important piece of Craiova's urban heritage. The fountain's architecture and craftsmanship reflect the period in which it was built, and it continues to be a recognizable landmark for locals. While it may seem modest compared to grander monuments, it holds cultural significance and tells the story of everyday life in historic Craiova. The fountain's location makes it easy to include in a walking tour of the city's historic areas."
+              visitingTime="10-20 minutes"
+              cost="Free"
+              googleMapsUrl="https://maps.app.goo.gl/1jmfwUP6fWhG6aRC6"
+              address="Strada Matei Basarab, Craiova, Romania"
+              openingHours="24/7"
+              reviews={[
+                { author: "Matei", rating: 4, text: "Interesting historic fountain with local significance. Worth a quick stop." },
+                { author: "Nadia", rating: 3, text: "Small but historic landmark. Good to see while exploring the area." }
+              ]}
+            />
+            <LocationDetailsCard
+              title="Madona Dudu Church"
+              category="Religious Sites"
+              miniDescription="Historic church renowned for exceptional Byzantine mural paintings by Gheorghe Tattarescu"
+              fullDescription="The Madona Dudu Church is one of Craiova's most important religious and artistic monuments. Built in the 18th century, the church is famous for its exceptional Byzantine-style mural paintings by renowned artist Gheorghe Tattarescu that cover the interior walls and ceiling. These frescoes depict biblical scenes, saints, and religious figures in vivid colors that have been remarkably well preserved. The church's architecture combines Byzantine and Romanian traditional elements, with a distinctive bell tower and elegant proportions. The name 'Madona Dudu' comes from a local legend about a miraculous icon."
+              visitingTime="30-45 minutes"
+              cost="Free entry (donations welcome)"
+              googleMapsUrl="https://maps.app.goo.gl/pKt1ax14B3JvM5ET7"
+              address="Strada Brestei, Craiova, Romania"
+              openingHours="Daily: 08:00-19:00"
+              reviews={[
+                { author: "Simona", rating: 5, text: "The mural paintings are breathtaking. A spiritual and artistic gem." },
+                { author: "Florin", rating: 4, text: "Historic and beautiful. Worth a short visit." }
+              ]}
+            />
           </div>
         )}
       </div>
