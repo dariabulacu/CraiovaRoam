@@ -9,6 +9,32 @@ import { resetCategoryPrefs, saveCategoryPrefs } from './utils/categoryPrefs';
 
 // (Leaflet removed) Mapbox GL will be used instead when a token is provided.
 
+class Queue {
+  constructor() {
+    this.items = [];
+  }
+  enqueue(item) {
+    this.items.push(item); // Add to end
+  }
+  dequeue() {
+    return this.items.shift(); // Remove from front
+  }
+  peek() {
+    return this.items[0];
+  }
+  isEmpty() {
+    return this.items.length === 0;
+  }
+  size() {
+    return this.items.length;
+  }
+  contains(item) {
+    return this.items.some(q => q.id === item.id);
+  }
+}
+
+let mainQueue = new Queue();
+
 function friendlyGeolocationError(err) {
   // Map code to friendly message
   switch (err?.code) {
@@ -46,8 +72,7 @@ function addDistancesToLocations(userLat, userLon, locationsClose) {
 
 function App() {
   // Category selection state
-  const [showCategorySelector, setShowCategorySelector] = useState(true);
-  const [selectedCategories, setSelectedCategories] = useState([]);
+
 
   // Reset category preferences on each load
   useEffect(() => {
@@ -56,6 +81,7 @@ function App() {
 
   const handleCategorySelection = (categories) => {
     setSelectedCategories(categories);
+    sessionStorage.setItem('selectedCategories', JSON.stringify(categories));
     saveCategoryPrefs(categories);
     setShowCategorySelector(false);
     console.log('User selected categories:', categories);
@@ -113,23 +139,40 @@ function App() {
   const smoothedHeadingRef = useRef(null); // smoothed heading for rotation
   const headingSamplesRef = useRef([]); // for smoothing compass data
   const lastDisplayedHeadingRef = useRef(null); // last heading shown in UI (for 10° threshold)
+  const [, setQueueVersion] = useState(0);
 
   const [locationsClose, setLocationsClose] = React.useState([]);
 
+  const [showCategorySelector, setShowCategorySelector] = useState(true);
+  const [selectedCategories, setSelectedCategories] = useState([]);
+
   function sendLocationInfoToServer(locationData) {
+    const stored = sessionStorage.getItem('selectedCategories');
+    const arr = stored ? JSON.parse(stored) : [];
+    const payload = {
+      ...locationData,
+      arr, // or selectedCategories: selectedCategories
+    };
+    const jsonString = JSON.stringify(payload);
+    
   fetch('/api/location', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify(locationData)
+    body: jsonString
   })
   .then(response => response.json())
   .then(data => {
     console.log('Location info sent successfully:', data);
     if (data.success && Array.isArray(data.data)) {
       setLocationsClose(data.data);
-      
+      for (const loc of data.data) {
+        if (!mainQueue.contains(loc)){
+          mainQueue.enqueue(loc);
+          
+        }
+      }
     }
   })
   .catch((error) => {
@@ -916,10 +959,23 @@ function App() {
         };
       }, [sheetOpen]);
 
+  useEffect(() => {
+    const stored = sessionStorage.getItem('selectedCategories');
+    if (stored && JSON.parse(stored).length > 0) {
+      setShowCategorySelector(false);
+      setSelectedCategories(JSON.parse(stored));
+    } else {
+      setShowCategorySelector(true);
+    }
+  }, []);
+
   return (
     
     <div style={{ height: "100vh", width: "100%", position: "relative" }}>
 
+      {/* Category Selector Overlay */}
+      {/* check if selectedCategories exists in session storage */}
+      
       {/* Category Selector Overlay */}
       {showCategorySelector && (
         <CategorySelector onComplete={handleCategorySelection} />
@@ -986,13 +1042,33 @@ function App() {
   <div style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', width: 44, height: 6, borderRadius: 6, background: 'rgba(0,0,0,0.12)', cursor: 'grab', pointerEvents: 'auto', zIndex: 2 }} onClick={toggleSheet} />
 
         {!sheetOpen && (
-          <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
-            <LocationCard
-              title="Fantana Purcarului"
-              miniDescription="A historic fountain and local landmark in Craiova"
-              distance="350 m"
-            />
-          </div>
+          mainQueue.peek() ? (
+            <div style={{ width: '100%', display: 'flex', justifyContent: 'center', marginRight: '15px' }}>
+              <LocationCard
+                title={mainQueue.peek().title}
+                miniDescription={mainQueue.peek().miniDescription}
+                distance={mainQueue.peek().distance}
+              />
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginLeft: 16 }}>
+                <button style={{ background: '#2ecc40', color: 'white', border: 'none', borderRadius: '50%', width: 36, height: 36, fontSize: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  ✓
+                </button>
+                <button
+                style={{ background: '#ff4136', color: 'white', border: 'none', borderRadius: '50%', width: 36, height: 36, fontSize: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                onClick={() => {
+                  mainQueue.dequeue();
+                  setQueueVersion(v => v + 1);
+                }}
+              >
+                ✗
+              </button>
+              </div>
+            </div>
+          ) : (
+            <div style={{ width: '100%', textAlign: 'center', padding: 24, color: '#888' }}>
+              No locations nearby.
+            </div>
+          )
         )}
         
        
