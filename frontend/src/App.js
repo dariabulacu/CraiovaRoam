@@ -4,6 +4,8 @@ import React, { useEffect, useState, useRef } from "react";
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import navigationIcon from './assets/Navigation-04.svg';
+import CategorySelector from './components/CategorySelector';
+import { resetCategoryPrefs, saveCategoryPrefs } from './utils/categoryPrefs';
 
 // (Leaflet removed) Mapbox GL will be used instead when a token is provided.
 
@@ -43,6 +45,46 @@ function addDistancesToLocations(userLat, userLon, locationsClose) {
 
 
 function App() {
+  // Category selection state
+  const [showCategorySelector, setShowCategorySelector] = useState(true);
+  const [selectedCategories, setSelectedCategories] = useState([]);
+
+  // Reset category preferences on each load
+  useEffect(() => {
+    resetCategoryPrefs();
+  }, []);
+
+  const handleCategorySelection = (categories) => {
+    setSelectedCategories(categories);
+    saveCategoryPrefs(categories);
+    setShowCategorySelector(false);
+    console.log('User selected categories:', categories);
+
+    // Send only preferences (categories) to backend
+    fetch('/api/preferences', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ categories })
+    })
+      .then((r) => r.json())
+      .then((resp) => {
+        console.log('Posted preferences:', resp);
+        
+        // Now get AI recommendations
+        console.log('🤖 Requesting AI recommendations...');
+        return fetch('/api/recommendations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ categories, count: 8 })
+        });
+      })
+      .then((r) => r.json())
+      .then((recommendations) => {
+        console.log('✅ Received AI recommendations:', recommendations);
+      })
+      .catch((e) => console.error('Failed to get recommendations:', e));
+  };
+
   // --- Marker lifecycle logs state ---
   const [markerLogs, setMarkerLogs] = React.useState([]);
   // Helper to add a log
@@ -877,6 +919,11 @@ function App() {
   return (
     
     <div style={{ height: "100vh", width: "100%", position: "relative" }}>
+
+      {/* Category Selector Overlay */}
+      {showCategorySelector && (
+        <CategorySelector onComplete={handleCategorySelection} />
+      )}
 
       
     {/* Map or waiting message */}
