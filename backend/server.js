@@ -25,9 +25,44 @@ let userLocation = null;
 // In-memory store for last submitted user preferences (categories only)
 let userPreferences = { categories: [] };
 
-// OpenAI init
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+// OpenAI init and test
+console.log('🔑 Checking OpenAI API Key...');
+console.log('Key exists:', !!process.env.OPENAI_API_KEY);
+console.log('Key length:', process.env.OPENAI_API_KEY?.length || 0);
+console.log('Key starts with:', process.env.OPENAI_API_KEY?.substring(0, 7) || 'MISSING');
+
+let openai = null;
+let OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+
+if (process.env.OPENAI_API_KEY) {
+  try {
+    openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    console.log('✅ OpenAI client initialized');
+    
+    // Test the connection immediately
+    (async () => {
+      try {
+        console.log('🧪 Testing OpenAI connection...');
+        const testResponse = await openai.chat.completions.create({
+          model: OPENAI_MODEL,
+          messages: [{ role: 'user', content: 'Hi' }],
+          max_tokens: 5
+        });
+        console.log('✅ OpenAI connection test successful!');
+        console.log('Response:', testResponse.choices[0].message.content);
+      } catch (testErr) {
+        console.error('❌ OpenAI connection test FAILED:', testErr.message);
+        console.error('Error code:', testErr.code);
+        console.error('Error type:', testErr.type);
+      }
+    })();
+  } catch (err) {
+    console.error('❌ Failed to initialize OpenAI client:', err.message);
+  }
+} else {
+  console.error('❌ OPENAI_API_KEY not found in environment variables!');
+  console.log('Available env vars:', Object.keys(process.env).filter(k => k.includes('OPEN')));
+}
 
 function readLocationsFromFrontend() {
   // Try public/locations.json first, then root frontend/locations.json
@@ -122,12 +157,76 @@ app.get('/api/preferences', (req, res) => {
   return res.json({ success: true, data: userPreferences });
 });
 
+// GET /api/test-openai - Simple test endpoint to verify OpenAI connection
+app.get('/api/test-openai', async (req, res) => {
+  try {
+    console.log('🧪 Testing OpenAI connection...');
+    console.log('API Key present:', !!process.env.OPENAI_API_KEY);
+    console.log('API Key (first 10 chars):', process.env.OPENAI_API_KEY?.substring(0, 10) || 'MISSING');
+    console.log('Model:', OPENAI_MODEL);
+    
+    if (!process.env.OPENAI_API_KEY) {
+      return res.status(500).json({ 
+        ok: false, 
+        message: 'OPENAI_API_KEY not found in environment variables',
+        env: {
+          PORT: process.env.PORT,
+          MONGODB_URI: !!process.env.MONGODB_URI,
+          OPENAI_API_KEY: !!process.env.OPENAI_API_KEY
+        }
+      });
+    }
+
+    const response = await openai.chat.completions.create({
+      model: OPENAI_MODEL,
+      messages: [
+        { role: 'system', content: 'You are a helpful assistant.' },
+        { role: 'user', content: 'Say "Hello from OpenAI!" in JSON format with a field called message.' }
+      ],
+      response_format: { type: 'json_object' },
+      max_tokens: 50
+    });
+
+    console.log('✅ OpenAI Response:', JSON.stringify(response, null, 2));
+    const content = response.choices?.[0]?.message?.content || '{}';
+    console.log('📝 Content:', content);
+
+    return res.json({
+      ok: true,
+      message: 'OpenAI connection successful',
+      response: JSON.parse(content),
+      model: response.model,
+      usage: response.usage
+    });
+  } catch (err) {
+    console.error('❌ OpenAI Test Error:', err.message);
+    console.error('Error details:', err);
+    return res.status(500).json({
+      ok: false,
+      message: 'OpenAI connection failed',
+      error: err.message,
+      errorType: err.constructor.name,
+      stack: err.stack
+    });
+  }
+});
+
 // POST /api/recommendations - returns an array of recommended location ids with optional reasons
 app.post('/api/recommendations', async (req, res) => {
   try {
+    console.log('📥 Received recommendations request');
+    
+    if (!openai) {
+      console.error('❌ OpenAI client not initialized');
+      return res.status(500).json({ ok: false, message: 'OpenAI not configured. Check OPENAI_API_KEY.' });
+    }
+
     const body = req.body || {};
     const categoriesInput = Array.isArray(body.categories) ? body.categories : userPreferences.categories;
     const count = Math.min(Math.max(parseInt(body.count || 6, 10) || 6, 3), 12);
+
+    console.log('Categories:', categoriesInput);
+    console.log('Count:', count);
 
     const categories = Array.from(new Set((categoriesInput || [])
       .map((c) => (typeof c === 'string' ? c.trim() : ''))
@@ -138,9 +237,7 @@ app.post('/api/recommendations', async (req, res) => {
       return res.status(500).json({ ok: false, message: 'No locations available to rank' });
     }
 
-    if (!process.env.OPENAI_API_KEY) {
-      return res.status(500).json({ ok: false, message: 'Missing OPENAI_API_KEY' });
-    }
+    console.log('Loaded locations:', allLocations.length);
 
     const minimal = allLocations.map((a) => ({
       id: a.id,
@@ -169,10 +266,17 @@ app.post('/api/recommendations', async (req, res) => {
       ],
     });
 
+    console.log('🤖 OpenAI Response:', JSON.stringify(ai, null, 2));
+    
     const content = ai.choices?.[0]?.message?.content || '{}';
+    console.log('📝 Raw content from OpenAI:', content);
+    
     let parsed = {};
     try { parsed = JSON.parse(content); } catch { parsed = {}; }
+    console.log('✅ Parsed recommendations:', parsed);
+    
     const recs = Array.isArray(parsed.recommendations) ? parsed.recommendations : [];
+    console.log('🎯 Extracted recommendations array:', recs);
 
     // sanitize and cap
     const setIds = new Set(minimal.map(l => String(l.id)));

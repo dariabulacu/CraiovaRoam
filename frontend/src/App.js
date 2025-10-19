@@ -63,8 +63,20 @@ function App() {
       .then((r) => r.json())
       .then((resp) => {
         console.log('Posted preferences:', resp);
+        
+        // Now get AI recommendations
+        console.log('🤖 Requesting AI recommendations...');
+        return fetch('/api/recommendations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ categories, count: 8 })
+        });
       })
-      .catch((e) => console.error('Failed to post preferences:', e));
+      .then((r) => r.json())
+      .then((recommendations) => {
+        console.log('✅ Received AI recommendations:', recommendations);
+      })
+      .catch((e) => console.error('Failed to get recommendations:', e));
   };
 
   // --- Marker lifecycle logs state ---
